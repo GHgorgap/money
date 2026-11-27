@@ -15,6 +15,7 @@ export default {
     const pending = outbox.list().length;
     put(root, 
       h('header', { class: 'top' }, h('h1', {}, 'Περισσότερα')),
+      h('p', { class: 'version' }, `Έκδοση ${CONFIG.APP_VERSION} · ${CONFIG.APP_DATE}`),
       h('div', { class: 'scroll' },
         h('div', { class: 'menu' },
           menuItem('Μεταφορά από Money Manager', 'Excel export → όλο το ιστορικό', () => go('import')),
@@ -30,7 +31,7 @@ export default {
 
         h('div', { class: 'menu' },
           menuItem('Αποσύνδεση', null, async () => { await auth.signOut(); location.reload(); })),
-        h('p', { class: 'muted small pad' }, `Έκδοση ${CONFIG.APP_VERSION}`)));
+        null));
   },
 };
 

@@ -1,6 +1,7 @@
 // login.js — Σύνδεση με email/κωδικό (ίδιος λογαριασμός με την εφαρμογή έργων).
 import { h, put, toast } from '../core/ui.js';
 import { auth } from '../core/db.js';
+import { CONFIG } from '../config.js';
 
 export function renderLogin(container, onDone) {
   const email = h('input', { type: 'email', id: 'email', autocomplete: 'username', required: true, value: localStorage.getItem('money.lastEmail') || '' });
@@ -23,6 +24,7 @@ export function renderLogin(container, onDone) {
     h('label', { for: 'email' }, 'Email'), email,
     h('label', { for: 'pass' }, 'Κωδικός'), pass,
     btn,
-    h('p', { class: 'muted small' }, 'Ίδιος λογαριασμός με την εφαρμογή έργων.'));
+    h('p', { class: 'muted small' }, 'Ίδιος λογαριασμός με την εφαρμογή έργων.'),
+    h('p', { class: 'muted small' }, `Έκδοση ${CONFIG.APP_VERSION}`));
   put(container, form);
 }

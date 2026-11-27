@@ -42,15 +42,32 @@ async function boot() {
 
   route('txns', transactions); route('entry', entry); route('stats', stats);
   route('accounts', accounts); route('more', more); route('import', importScreen); route('logs', logsScreen);
+  announceUpdate();
   logInfo('boot', 'Εκκίνηση', { version: CONFIG.APP_VERSION, online: navigator.onLine });
   outbox.flush().catch(() => {});
   await start(view, 'txns');
 }
 
 function registerServiceWorker() {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('./sw.js').catch((e) => logError('boot.sw', e));
-  }
+  if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+    .then((reg) => reg.update())
+    .catch((e) => logError('boot.sw', e));
+  // Όταν εγκατασταθεί νέα έκδοση, ξαναφορτώνουμε ΜΙΑ φορά για να τρέχει ο νέος κώδικας
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded) return;
+    reloaded = true;
+    sessionStorage.setItem('money.updated', '1');
+    location.reload();
+  });
+}
+
+/** Μετά από ενημέρωση: μήνυμα με τη νέα έκδοση */
+function announceUpdate() {
+  const last = localStorage.getItem('money.version');
+  if (last && last !== CONFIG.APP_VERSION) toast(`Ενημερώθηκε στην έκδοση ${CONFIG.APP_VERSION}`, 'ok', 4000);
+  localStorage.setItem('money.version', CONFIG.APP_VERSION);
 }
 
 boot().catch((e) => {
