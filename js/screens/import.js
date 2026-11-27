@@ -49,7 +49,7 @@ export default {
             fact('Περίοδος', `${p.stats.from?.slice(0, 10)} → ${p.stats.to?.slice(0, 10)}`),
             fact('Λογαριασμοί', p.accounts.length),
             fact('Κατηγορίες', `${p.categories.length} (κρυφές: ${p.categories.filter((c) => c.hidden).length})`),
-            fact('Σύνολο υπολοίπων', `${money(p.stats.total)} €`),
+            fact('Σύνολο υπολοίπων', money(p.stats.total)),
             p.stats.new_accounts.length ? fact('Νέοι λογαριασμοί', p.stats.new_accounts.join(', ')) : null),
           go_);
       } catch (e) {

@@ -64,7 +64,7 @@ export default {
       h('div', { class: 'fields' },
         field('Ημερομηνία', dateIn),
         field('Λογαριασμός', accBtn), toRow, catRow,
-        field('Ποσό', amountIn),
+        field('Ποσό', amountIn, h('span', { class: 'unit', 'aria-hidden': 'true' }, '€')),
         field('Σημείωση', noteIn)),
       h('div', { class: 'actions' },
         editId ? h('button', { class: 'btn btn-danger', 'aria-label': 'Διαγραφή', html: ICON.trash, onClick: onDelete }) : null,
@@ -157,6 +157,6 @@ export default {
   },
 };
 
-function field(label, control) {
-  return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), control);
+function field(label, control, suffix = null) {
+  return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), control, suffix);
 }

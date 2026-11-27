@@ -81,6 +81,7 @@ button { cursor: pointer; }
 .field { display: flex; align-items: center; min-height: 46px; border-bottom: 1px solid #30333b; gap: 8px; }
 .field-label { width: 96px; flex: none; font-size: 14px; color: var(--muted); }
 .field input, .field-val { flex: 1; min-width: 0; height: 44px; border: 0; background: none; font-size: 16px; text-align: left; padding: 0; }
+.field .unit { color: var(--muted); font-size: 16px; padding-right: 4px; }
 .field input:focus { outline: none; } .field:focus-within { border-bottom-color: var(--accent); }
 .field input[type=datetime-local] { color-scheme: dark; }
 .actions { display: flex; gap: 10px; padding: 12px 16px; }
