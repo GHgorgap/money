@@ -1,0 +1,162 @@
+// =====================================================================
+// entry.js — Καταχώρηση / επεξεργασία κίνησης, όπως στο Money Manager:
+// πεδία πάνω, πλέγμα επιλογής (λογαριασμοί / κατηγορίες / υποκατηγορίες) κάτω.
+// #/entry          → νέα κίνηση
+// #/entry/<id>     → επεξεργασία (με Διαγραφή και Επανάληψη)
+// #/entry/repeat/<id> → νέα κίνηση γεμάτη από παλιά, με σημερινή ημερομηνία
+// =====================================================================
+import { h, put, ICON, toast, guard, confirmBox } from '../core/ui.js';
+import { txns } from '../core/db.js';
+import { state, loadRefs, refreshRefs, accountById, categoryById, mainCategories, subCategories, visibleAccounts } from '../core/store.js';
+import { money, plain, toLocalInput, fromLocalInput, parseAmount } from '../core/format.js';
+import { go, back } from '../core/router.js';
+import { logInfo } from '../core/log.js';
+
+const LAST_ACCOUNT = 'money.lastAccount';
+const KIND_LABEL = { income: 'Έσοδο', expense: 'Έξοδο', transfer: 'Μεταφορά' };
+
+export default {
+  tab: 'txns',
+  async render(root, a, b) {
+    await loadRefs();
+    const editId = a && a !== 'repeat' ? a : null;
+    const repeatId = a === 'repeat' ? b : null;
+
+    // Κατάσταση φόρμας
+    const f = { kind: 'expense', occurred_at: new Date().toISOString(), account_id: localStorage.getItem(LAST_ACCOUNT),
+                to_account_id: null, category_id: null, amount: '', note: '' };
+    if (!accountById(f.account_id)) f.account_id = null;
+    const sourceId = editId || repeatId;
+    if (sourceId) {
+      const t = await txns.get(sourceId);
+      Object.assign(f, { kind: t.kind, account_id: t.account_id, to_account_id: t.to_account_id,
+        category_id: t.category_id, amount: String(t.amount).replace('.', ','), note: t.note || '' });
+      if (editId) f.occurred_at = t.occurred_at;
+    }
+
+    let picker = editId ? null : (f.account_id ? 'category' : 'account');  // τι δείχνει το πλέγμα
+    let pickParent = null;     // για υποκατηγορίες
+    let showHidden = false;
+
+    // ---- Πεδία ----
+    const kindBar = h('div', { class: 'kind-bar' });
+    const dateIn = h('input', { type: 'datetime-local', value: toLocalInput(f.occurred_at), 'aria-label': 'Ημερομηνία',
+      onChange: () => { f.occurred_at = fromLocalInput(dateIn.value); } });
+    const accBtn = h('button', { class: 'field-val', onClick: () => openPicker('account') });
+    const toBtn = h('button', { class: 'field-val', onClick: () => openPicker('to') });
+    const catBtn = h('button', { class: 'field-val', onClick: () => openPicker('category') });
+    const amountIn = h('input', { type: 'text', inputmode: 'decimal', placeholder: '0', value: f.amount, 'aria-label': 'Ποσό',
+      onInput: () => { f.amount = amountIn.value; } });
+    const noteIn = h('input', { type: 'text', placeholder: 'Σημείωση', value: f.note, 'aria-label': 'Σημείωση', autocomplete: 'off',
+      onInput: () => { f.note = noteIn.value; } });
+    const toRow = field('Προς', toBtn);
+    const catRow = field('Κατηγορία', catBtn);
+    const grid = h('div', { class: 'picker' });
+
+    const save = h('button', { class: 'btn btn-primary grow', onClick: onSave }, 'Αποθήκευση');
+    put(root, 
+      h('header', { class: 'top' },
+        h('button', { class: 'icon-btn ghost', 'aria-label': 'Πίσω', html: ICON.left, onClick: back }),
+        h('h1', {}, editId ? 'Κίνηση' : 'Νέα κίνηση'),
+        editId ? h('button', { class: 'icon-btn ghost', 'aria-label': 'Επανάληψη', title: 'Επανάληψη', html: ICON.repeat, onClick: () => go(`entry/repeat/${editId}`) })
+               : h('span', { class: 'icon-btn ghost', 'aria-hidden': 'true' })),
+      kindBar,
+      h('div', { class: 'fields' },
+        field('Ημερομηνία', dateIn),
+        field('Λογαριασμός', accBtn), toRow, catRow,
+        field('Ποσό', amountIn),
+        field('Σημείωση', noteIn)),
+      h('div', { class: 'actions' },
+        editId ? h('button', { class: 'btn btn-danger', 'aria-label': 'Διαγραφή', html: ICON.trash, onClick: onDelete }) : null,
+        save),
+      grid);
+
+    paint();
+    if (!editId && f.account_id && !f.category_id && f.kind !== 'transfer') openPicker('category');
+
+    // ---- Σχεδίαση ----
+    function paint() {
+      put(kindBar, ...['income', 'expense', 'transfer'].map((k) =>
+        h('button', { class: `kind ${k} ${f.kind === k ? 'on' : ''}`, onClick: () => setKind(k) }, KIND_LABEL[k])));
+      accBtn.textContent = accountById(f.account_id)?.name || 'Διάλεξε';
+      toBtn.textContent = accountById(f.to_account_id)?.name || 'Διάλεξε';
+      const c = categoryById(f.category_id);
+      const p = c?.parent_id ? categoryById(c.parent_id) : null;
+      catBtn.textContent = c ? (p ? `${plain(p.name)} / ${plain(c.name)}` : plain(c.name)) : 'Διάλεξε';
+      toRow.hidden = f.kind !== 'transfer';
+      catRow.hidden = f.kind === 'transfer';
+      paintPicker();
+    }
+
+    function setKind(k) {
+      if (k === f.kind) return;
+      f.kind = k;
+      if (k === 'transfer' || categoryById(f.category_id)?.kind !== k) f.category_id = null;
+      if (k !== 'transfer') f.to_account_id = null;
+      picker = k === 'transfer' ? 'to' : 'category';
+      paint();
+    }
+
+    function openPicker(which) { picker = which; pickParent = null; paintPicker(); }
+
+    function paintPicker() {
+      if (!picker) { put(grid, ); return; }
+      const title = { account: 'Λογαριασμός', to: 'Προς λογαριασμό', category: pickParent ? plain(pickParent.name) : 'Κατηγορία' }[picker];
+      let items = [];
+      if (picker === 'account' || picker === 'to') {
+        items = visibleAccounts(showHidden).filter((a) => picker !== 'to' || a.id !== f.account_id)
+          .map((a) => ({ label: a.name, hidden: a.is_hidden, pick: () => {
+            if (picker === 'account') { f.account_id = a.id; localStorage.setItem(LAST_ACCOUNT, a.id); picker = f.kind === 'transfer' ? 'to' : 'category'; }
+            else { f.to_account_id = a.id; picker = null; amountIn.focus(); }
+            paint();
+          } }));
+      } else if (pickParent) {
+        const subs = subCategories(pickParent.id, showHidden);
+        items = [{ label: `Όλη η ${plain(pickParent.name)}`, pick: () => choose(pickParent) },
+                 ...subs.map((s) => ({ label: plain(s.name), hidden: s.is_hidden, pick: () => choose(s) }))];
+      } else {
+        items = mainCategories(f.kind, showHidden).map((c) => ({ label: plain(c.name), hidden: c.is_hidden, pick: () => {
+          if (subCategories(c.id, showHidden).length) { pickParent = c; paintPicker(); } else choose(c);
+        } }));
+      }
+      put(grid, 
+        h('div', { class: 'picker-head' },
+          pickParent ? h('button', { class: 'icon-btn ghost', 'aria-label': 'Πίσω στις κατηγορίες', html: ICON.left, onClick: () => { pickParent = null; paintPicker(); } }) : null,
+          h('b', { class: 'grow' }, title),
+          h('button', { class: `chip ${showHidden ? 'on' : ''}`, onClick: () => { showHidden = !showHidden; paintPicker(); } }, 'Κρυφές'),
+          h('button', { class: 'icon-btn ghost', 'aria-label': 'Κλείσιμο', html: ICON.close, onClick: () => { picker = null; paintPicker(); } })),
+        h('div', { class: 'grid3' }, items.map((it) =>
+          h('button', { class: `cell ${it.hidden ? 'is-hidden' : ''}`, onClick: it.pick }, it.label))));
+    }
+
+    function choose(c) { f.category_id = c.id; picker = null; pickParent = null; paint(); amountIn.focus(); }
+
+    // ---- Αποθήκευση / διαγραφή ----
+    async function onSave() {
+      const amount = parseAmount(f.amount);
+      if (!f.account_id) return toast('Διάλεξε λογαριασμό', 'error');
+      if (f.kind === 'transfer' && !f.to_account_id) return toast('Διάλεξε λογαριασμό προορισμού', 'error');
+      if (f.kind !== 'transfer' && !f.category_id) return toast('Διάλεξε κατηγορία', 'error');
+      if (!(amount > 0)) return toast('Γράψε ποσό', 'error');
+      save.disabled = true;
+      const payload = { ...f, amount, note: f.note.trim() };
+      const r = await guard(() => (editId ? txns.update(editId, payload) : txns.create(payload)),
+        editId ? 'Αποθηκεύτηκε' : `${KIND_LABEL[f.kind]} ${money(amount)} καταχωρήθηκε`);
+      save.disabled = false;
+      if (r === undefined) return;                       // σφάλμα: μένουμε στη φόρμα
+      logInfo('ui.entry', editId ? 'Αλλαγή' : 'Νέα', { kind: f.kind, amount });
+      await refreshRefs().catch(() => {});
+      go('txns');
+    }
+
+    async function onDelete() {
+      if (!(await confirmBox('Διαγραφή της κίνησης; Μπορεί να γίνει επαναφορά.', 'Διαγραφή'))) return;
+      const r = await guard(() => txns.remove(editId), 'Διαγράφηκε');
+      if (r !== undefined) { await refreshRefs().catch(() => {}); go('txns'); }
+    }
+  },
+};
+
+function field(label, control) {
+  return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), control);
+}

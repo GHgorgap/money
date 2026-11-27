@@ -1,0 +1,241 @@
+// =====================================================================
+// db.js — ΤΟ μοναδικό σημείο επικοινωνίας με τη βάση.
+// Οι οθόνες δεν μιλάνε ποτέ απευθείας με το Supabase: καλούν συναρτήσεις από εδώ.
+//
+// Χωρίς internet:
+//   * διαβάσματα → από τοπική cache (τελευταία γνωστή κατάσταση)
+//   * εγγραφές   → μπαίνουν σε «outbox» και στέλνονται μόλις βρεθεί σύνδεση
+// =====================================================================
+import { CONFIG } from '../config.js';
+import { logError, logInfo, logWarn, setRemoteSink } from './log.js';
+import { monthRange } from './format.js';
+
+const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, {
+  db: { schema: CONFIG.DB_SCHEMA },
+  auth: { persistSession: true, autoRefreshToken: true },
+});
+
+// ---------------------------------------------------------------------
+// Βοηθητικά
+// ---------------------------------------------------------------------
+/** Ενιαίος χειρισμός σφαλμάτων: log + ελληνικό μήνυμα προς τον χρήστη */
+async function run(source, promise) {
+  const { data, error } = await promise;
+  if (error) {
+    logError(source, error);
+    const e = new Error(friendly(error));
+    e.cause = error;
+    throw e;
+  }
+  return data;
+}
+
+function friendly(error) {
+  const m = error?.message || '';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Δεν υπάρχει σύνδεση με τον server';
+  if (error?.code === '42501') return 'Δεν έχεις πρόσβαση (δεν είσαι μέλος ή έληξε η σύνδεση)';
+  if (error?.code === 'PGRST106' || /schema must be one of/i.test(m)) return 'Το σχήμα «money» δεν είναι ενεργό στο Data API του Supabase';
+  return m || 'Άγνωστο σφάλμα';
+}
+
+const cache = {
+  get(key) { try { return JSON.parse(localStorage.getItem(`money.cache.${key}`)); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(`money.cache.${key}`, JSON.stringify(value)); } catch (e) { logWarn('db.cache', 'Αποτυχία cache', { key }); } },
+};
+
+/** Διάβασμα με cache: online → φέρνει και αποθηκεύει, offline/σφάλμα δικτύου → από cache */
+async function cached(key, source, fetcher) {
+  if (!navigator.onLine) {
+    const c = cache.get(key);
+    if (c) return { data: c, offline: true };
+  }
+  try {
+    const data = await fetcher();
+    cache.set(key, data);
+    return { data, offline: false };
+  } catch (e) {
+    const c = cache.get(key);
+    if (c && /σύνδεση/.test(e.message)) return { data: c, offline: true };
+    throw e;
+  }
+}
+
+// ---------------------------------------------------------------------
+// Σύνδεση (login)
+// ---------------------------------------------------------------------
+export const auth = {
+  async session() { return (await sb.auth.getSession()).data.session; },
+  async signIn(email, password) {
+    const data = await run('db.auth.signIn', sb.auth.signInWithPassword({ email, password }));
+    logInfo('db.auth', 'Σύνδεση', { email });
+    return data;
+  },
+  async signOut() { await sb.auth.signOut(); },
+  onChange(cb) { sb.auth.onAuthStateChange((_e, session) => cb(session)); },
+  async isMember() { return run('db.auth.isMember', sb.rpc('is_member')); },
+};
+
+// Τα logs της εφαρμογής γράφονται στη βάση (μόνο όταν υπάρχει login)
+setRemoteSink(async (entry) => {
+  if (!(await auth.session())) throw new Error('χωρίς login');
+  const { at, ...row } = entry;
+  const { error } = await sb.from('app_logs').insert({ ...row, context: { ...row.context, at } });
+  if (error) throw error;
+});
+
+// ---------------------------------------------------------------------
+// Λογαριασμοί, κατηγορίες (σπάνια αλλάζουν → cache)
+// ---------------------------------------------------------------------
+export const refs = {
+  async load() {
+    return cached('refs', 'db.refs', async () => {
+      const [groups, accounts, categories, balances] = await Promise.all([
+        run('db.refs.groups', sb.from('account_groups').select('id,name,sort_order').order('sort_order')),
+        run('db.refs.accounts', sb.from('accounts').select('id,name,group_id,sort_order,is_hidden,include_in_totals').order('sort_order')),
+        run('db.refs.categories', sb.from('categories').select('id,kind,name,parent_id,sort_order,is_hidden').order('sort_order')),
+        run('db.refs.balances', sb.from('v_account_balances').select('account_id,balance')),
+      ]);
+      return { groups, accounts, categories, balances };
+    });
+  },
+  async setHidden(table, id, hidden) {
+    await run(`db.refs.hide.${table}`, sb.from(table).update({ is_hidden: hidden }).eq('id', id));
+    logInfo('db.refs', hidden ? 'Απόκρυψη' : 'Εμφάνιση', { table, id });
+  },
+};
+
+// ---------------------------------------------------------------------
+// Κινήσεις
+// ---------------------------------------------------------------------
+const TXN_COLS = 'id,kind,occurred_at,account_id,to_account_id,category_id,amount,note,source';
+
+export const txns = {
+  /** Κινήσεις ενός μήνα (ώρα Ελλάδας), νεότερες πρώτες */
+  async month(y, m) {
+    const [from, to] = monthRange(y, m);
+    return cached(`month.${y}.${m}`, 'db.txns.month', () =>
+      run('db.txns.month', sb.from('transactions').select(TXN_COLS)
+        .is('deleted_at', null).gte('occurred_at', from).lt('occurred_at', to)
+        .order('occurred_at', { ascending: false }).limit(5000)));
+  },
+
+  async get(id) {
+    return run('db.txns.get', sb.from('transactions').select(TXN_COLS).eq('id', id).single());
+  },
+
+  /** Αναζήτηση σε όλα τα χρόνια (σημείωση) */
+  async search(text) {
+    return run('db.txns.search', sb.rpc('report_transactions', { p_filters: { text } }).limit(300));
+  },
+
+  /** Νέα κίνηση μέσω της κοινής create_transaction. Offline → outbox. */
+  async create(t) {
+    const args = {
+      p_kind: t.kind, p_amount: t.amount, p_account_id: t.account_id,
+      p_category_id: t.kind === 'transfer' ? null : t.category_id,
+      p_to_account_id: t.kind === 'transfer' ? t.to_account_id : null,
+      p_occurred_at: t.occurred_at, p_note: t.note || null, p_source: t.source || 'manual',
+    };
+    if (!navigator.onLine) return outbox.add('rpc', 'create_transaction', args);
+    return run('db.txns.create', sb.rpc('create_transaction', args));
+  },
+
+  async update(id, t) {
+    const patch = {
+      kind: t.kind, amount: t.amount, account_id: t.account_id, occurred_at: t.occurred_at, note: t.note || null,
+      category_id: t.kind === 'transfer' ? null : t.category_id,
+      to_account_id: t.kind === 'transfer' ? t.to_account_id : null,
+    };
+    if (!navigator.onLine) return outbox.add('update', 'transactions', { id, patch });
+    await run('db.txns.update', sb.from('transactions').update(patch).eq('id', id));
+    logInfo('db.txns', 'Αλλαγή κίνησης', { id });
+  },
+
+  async remove(id) {
+    if (!navigator.onLine) return outbox.add('rpc', 'delete_transaction', { p_id: id });
+    return run('db.txns.remove', sb.rpc('delete_transaction', { p_id: id }));
+  },
+  async restore(id) { return run('db.txns.restore', sb.rpc('restore_transaction', { p_id: id })); },
+};
+
+// ---------------------------------------------------------------------
+// Outbox: εγγραφές που έγιναν χωρίς internet. Στέλνονται με τη σειρά.
+// ---------------------------------------------------------------------
+export const outbox = {
+  list() { return cache.get('outbox') || []; },
+  add(op, target, args) {
+    const list = this.list();
+    list.push({ id: crypto.randomUUID(), op, target, args, at: new Date().toISOString() });
+    cache.set('outbox', list);
+    logInfo('db.outbox', 'Αποθηκεύτηκε offline', { op, target });
+    return { queued: true };
+  },
+  async flush() {
+    let list = this.list();
+    if (!list.length || !navigator.onLine || !(await auth.session())) return 0;
+    let sent = 0;
+    for (const item of list) {
+      try {
+        if (item.op === 'rpc') await run(`db.outbox.${item.target}`, sb.rpc(item.target, item.args));
+        else if (item.op === 'update') await run('db.outbox.update', sb.from(item.target).update(item.args.patch).eq('id', item.args.id));
+        sent += 1;
+        list = list.filter((x) => x.id !== item.id);
+        cache.set('outbox', list);
+      } catch (e) {
+        // Σφάλμα δικτύου → σταματάμε και ξαναδοκιμάζουμε αργότερα. Σφάλμα δεδομένων → κρατιέται για έλεγχο.
+        logError('db.outbox.flush', e, { item });
+        break;
+      }
+    }
+    if (sent) logInfo('db.outbox', 'Στάλθηκαν offline κινήσεις', { sent });
+    return sent;
+  },
+};
+window.addEventListener('online', () => outbox.flush());
+
+// ---------------------------------------------------------------------
+// Μεταφορά ιστορικού από Money Manager
+// ---------------------------------------------------------------------
+export const legacy = {
+  /** Ρυθμίσεις μεταφοράς του χρήστη (λογαριασμοί/ομάδες/aliases/budgets) από τη βάση */
+  async config() {
+    const rows = await run('db.legacy.config', sb.from('user_settings').select('import_config').limit(1));
+    return rows[0]?.import_config || {};
+  },
+  async run(payload, onProgress) {
+    const total = payload.rows.length;
+    logInfo('db.legacy', 'Έναρξη μεταφοράς', payload.stats);
+    onProgress?.(0, total, 'Λογαριασμοί και κατηγορίες…');
+    await run('db.legacy.setup', sb.rpc('legacy_setup', { p: { accounts: payload.accounts, categories: payload.categories, budgets: payload.budgets } }));
+    let done = 0;
+    for (let i = 0; i < total; i += CONFIG.LEGACY_CHUNK) {
+      done += await run('db.legacy.rows', sb.rpc('legacy_rows', { p_rows: payload.rows.slice(i, i + CONFIG.LEGACY_CHUNK) }));
+      onProgress?.(done, total, 'Κινήσεις…');
+    }
+    onProgress?.(done, total, 'Έλεγχος υπολοίπων…');
+    const verify = await run('db.legacy.verify', sb.rpc('legacy_verify', { p_expected: payload.expected }));
+    (verify.ok ? logInfo : logWarn)('db.legacy', 'Τέλος μεταφοράς', verify);
+    return verify;
+  },
+  async reset() { return run('db.legacy.reset', sb.rpc('legacy_reset')); },
+};
+
+// ---------------------------------------------------------------------
+// Στατιστικά (μέσω των κοινών συναρτήσεων της βάσης)
+// ---------------------------------------------------------------------
+export const stats = {
+  async categoryTotals(from, to, kind, parent = null) {
+    const { data } = await cached(`cat.${from}.${kind}.${parent}`, 'db.stats', () =>
+      run('db.stats.categoryTotals', sb.rpc('category_totals', { p_from: from, p_to: to, p_kind: kind, p_parent: parent })));
+    return data;
+  },
+};
+
+// ---------------------------------------------------------------------
+// Logs από τη βάση (οθόνη Logs)
+// ---------------------------------------------------------------------
+export const logs = {
+  async remote(limit = 100) {
+    return run('db.logs', sb.from('app_logs').select('created_at,level,source,message,context').order('created_at', { ascending: false }).limit(limit));
+  },
+};

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#ff6b5c"/>
+  <!-- σώμα -->
+  <ellipse cx="250" cy="282" rx="150" ry="118" fill="#ffd3cc"/>
+  <!-- αυτί -->
+  <path d="M168 186 L150 118 L222 160 Z" fill="#ffb3a8"/>
+  <!-- πόδια -->
+  <rect x="170" y="362" width="44" height="58" rx="16" fill="#ffd3cc"/>
+  <rect x="282" y="362" width="44" height="58" rx="16" fill="#ffd3cc"/>
+  <!-- μουσούδα -->
+  <ellipse cx="394" cy="282" rx="40" ry="46" fill="#ffb3a8"/>
+  <circle cx="384" cy="270" r="7" fill="#c9574b"/><circle cx="384" cy="296" r="7" fill="#c9574b"/>
+  <!-- μάτι -->
+  <circle cx="318" cy="236" r="12" fill="#3a2522"/>
+  <!-- σχισμή για κέρμα + κέρμα -->
+  <rect x="210" y="172" width="80" height="14" rx="7" fill="#c9574b"/>
+  <circle cx="250" cy="120" r="40" fill="#f0c75a" stroke="#c9944a" stroke-width="8"/>
+  <text x="250" y="137" font-family="Arial, sans-serif" font-size="48" font-weight="700" text-anchor="middle" fill="#8a5a1e">€</text>
+  <!-- ουρά -->
+  <path d="M100 270 q-34 -6 -26 -34 q8 -22 30 -8" fill="none" stroke="#ffd3cc" stroke-width="12" stroke-linecap="round"/>
+</svg>

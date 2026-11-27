@@ -1,0 +1,66 @@
+// format.js — Μορφοποίηση ποσών και ημερομηνιών (ελληνικά, ώρα Ελλάδας). Μία πηγή για όλη την εφαρμογή.
+import { CONFIG } from '../config.js';
+
+const nf0 = new Intl.NumberFormat(CONFIG.LOCALE, { maximumFractionDigits: 0 });
+const nf2 = new Intl.NumberFormat(CONFIG.LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** 12355 → «12.355», 3.5 → «3,50» (δεκαδικά μόνο όταν υπάρχουν) */
+export function money(n) {
+  const v = Number(n) || 0;
+  return Number.isInteger(Math.round(v * 100) / 100) && Math.round(v * 100) % 100 === 0 ? nf0.format(v) : nf2.format(v);
+}
+
+export const MONTHS = ['Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος',
+  'Ιούλιος', 'Αύγουστος', 'Σεπτέμβριος', 'Οκτώβριος', 'Νοέμβριος', 'Δεκέμβριος'];
+export const MONTHS_SHORT = ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μάι', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'];
+export const WEEKDAYS = ['Κυρ', 'Δευ', 'Τρι', 'Τετ', 'Πεμ', 'Παρ', 'Σαβ'];
+
+/** Ημερομηνία στην ώρα Ελλάδας → { y, m (0-11), d, wd, hh, mi } */
+export function athensParts(date) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: CONFIG.TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23',
+  }).formatToParts(new Date(date));
+  const g = (t) => parts.find((p) => p.type === t)?.value;
+  const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday'));
+  return { y: +g('year'), m: +g('month') - 1, d: +g('day'), wd, hh: g('hour'), mi: g('minute') };
+}
+
+/** Αρχή μήνα (ώρα Ελλάδας) ως ISO για φίλτρα: monthRange(2026, 10) → [from, to) */
+export function monthRange(y, m) {
+  return [athensMidnightIso(y, m, 1), athensMidnightIso(m === 11 ? y + 1 : y, (m + 1) % 12, 1)];
+}
+
+/** Μεσάνυχτα ώρας Ελλάδας μιας μέρας → ISO UTC (λαμβάνει υπόψη θερινή ώρα) */
+export function athensMidnightIso(y, m, d) {
+  const guess = Date.UTC(y, m, d, 0, 0);
+  const p = athensParts(guess);
+  const offsetH = (Date.UTC(p.y, p.m, p.d, +p.hh, +p.mi) - guess) / 3600000; // +2 ή +3
+  return new Date(guess - offsetH * 3600000).toISOString();
+}
+
+/** Τιμή για <input type="datetime-local"> σε ώρα Ελλάδας */
+export function toLocalInput(date) {
+  const p = athensParts(date);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${p.y}-${pad(p.m + 1)}-${pad(p.d)}T${p.hh}:${p.mi}`;
+}
+
+/** Από <input type="datetime-local"> (ώρα Ελλάδας) → ISO UTC */
+export function fromLocalInput(value) {
+  const [d, t = '00:00'] = value.split('T');
+  const [y, m, day] = d.split('-').map(Number);
+  const [hh, mi] = t.split(':').map(Number);
+  return new Date(Date.parse(athensMidnightIso(y, m - 1, day)) + (hh * 60 + mi) * 60000).toISOString();
+}
+
+/** «12,5» ή «12.5» → 12.5 (δεκτά και τα δύο) */
+export function parseAmount(text) {
+  const s = String(text).trim().replace(/\s/g, '');
+  const normalized = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s;
+  const n = Number(normalized);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+}
+
+/** Αφαιρεί emoji από ονόματα κατηγοριών για καθαρή εμφάνιση στη λίστα */
+export const plain = (s) => String(s ?? '').replace(/[\p{Extended_Pictographic}️]/gu, '').trim();

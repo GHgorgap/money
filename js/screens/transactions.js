@@ -1,0 +1,163 @@
+// =====================================================================
+// transactions.js — Οθόνη «Κινήσεις»: Ημερήσια (ανά μέρα) και Μηνιαία (ανά μήνα της χρονιάς).
+// Πάτημα σε κίνηση → επεξεργασία. Αναζήτηση σε όλα τα χρόνια.
+// =====================================================================
+import { h, put, ICON } from '../core/ui.js';
+import { txns, outbox } from '../core/db.js';
+import { state, loadRefs, accountById, categoryById } from '../core/store.js';
+import { money, MONTHS, MONTHS_SHORT, WEEKDAYS, athensParts, plain } from '../core/format.js';
+import { go, refresh } from '../core/router.js';
+
+let view = 'daily';  // daily | monthly
+
+export default {
+  tab: 'txns',
+  async render(root) {
+    await loadRefs();
+    const body = h('div', { class: 'scroll' });
+    const totals = h('div', { class: 'totals' });
+    const title = h('div', { class: 'month-title' });
+
+    const shift = (d) => {
+      if (view === 'monthly') state.y += d;
+      else { state.m += d; if (state.m < 0) { state.m = 11; state.y -= 1; } if (state.m > 11) { state.m = 0; state.y += 1; } }
+      load();
+    };
+    const tabs = h('div', { class: 'seg' },
+      ['daily', 'monthly'].map((v) => h('button', { class: view === v ? 'on' : '', onClick: () => { view = v; render2(); } },
+        v === 'daily' ? 'Ημερήσια' : 'Μηνιαία')));
+    const render2 = () => { tabs.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', ['daily', 'monthly'][i] === view)); load(); };
+
+    put(root, 
+      h('header', { class: 'top' },
+        h('button', { class: 'icon-btn', 'aria-label': 'Αναζήτηση', html: ICON.search, onClick: () => openSearch(root) }),
+        h('div', { class: 'month-nav' },
+          h('button', { class: 'icon-btn ghost', 'aria-label': 'Προηγούμενο', html: ICON.left, onClick: () => shift(-1) }),
+          title,
+          h('button', { class: 'icon-btn ghost', 'aria-label': 'Επόμενο', html: ICON.right, onClick: () => shift(1) })),
+        h('span', { class: 'icon-btn ghost', 'aria-hidden': 'true' })),
+      tabs, totals, outboxBanner(), body,
+      h('button', { class: 'fab', 'aria-label': 'Νέα κίνηση', html: ICON.plus, onClick: () => go('entry') }));
+
+    async function load() {
+      title.textContent = view === 'monthly' ? String(state.y) : `${MONTHS[state.m]} ${state.y}`;
+      put(body, h('p', { class: 'empty' }, 'Φόρτωση…'));
+      try {
+        if (view === 'daily') {
+          const { data, offline } = await txns.month(state.y, state.m);
+          renderDaily(body, totals, data, offline);
+        } else {
+          const months = await Promise.all([...Array(12).keys()].map((m) => txns.month(state.y, m).then((r) => r.data).catch(() => [])));
+          renderMonthly(body, totals, months);
+        }
+      } catch (e) {
+        put(body, h('p', { class: 'empty' }, e.message));
+      }
+    }
+    await load();
+  },
+};
+
+function sums(list) {
+  let inc = 0, exp = 0;
+  for (const t of list) { if (t.kind === 'income') inc += +t.amount; else if (t.kind === 'expense') exp += +t.amount; }
+  return { inc, exp, net: inc - exp };
+}
+
+function totalsBar(el, { inc, exp, net }) {
+  put(el, 
+    h('div', {}, h('span', {}, 'Έσοδα'), h('b', { class: 'inc' }, money(inc))),
+    h('div', {}, h('span', {}, 'Έξοδα'), h('b', { class: 'exp' }, money(exp))),
+    h('div', {}, h('span', {}, 'Σύνολο'), h('b', {}, money(net))));
+}
+
+function renderDaily(body, totals, list, offline) {
+  totalsBar(totals, sums(list));
+  if (!list.length) { put(body, h('p', { class: 'empty' }, 'Καμία κίνηση αυτόν τον μήνα')); return; }
+  const days = new Map();
+  for (const t of list) {
+    const p = athensParts(t.occurred_at);
+    const k = p.d;
+    if (!days.has(k)) days.set(k, { p, items: [] });
+    days.get(k).items.push(t);
+  }
+  put(body, 
+    offline ? h('p', { class: 'offline-note', html: `${ICON.cloudOff} Χωρίς σύνδεση — τελευταία αποθηκευμένα` }) : null,
+    ...[...days.values()].map(({ p, items }) => {
+      const s = sums(items);
+      return h('section', { class: 'day' },
+        h('div', { class: 'day-head' },
+          h('span', { class: 'day-num' }, p.d),
+          h('span', { class: `wd ${p.wd === 6 ? 'sat' : p.wd === 0 ? 'sun' : ''}` }, WEEKDAYS[p.wd]),
+          h('span', { class: 'grow' }),
+          s.inc ? h('span', { class: 'inc' }, money(s.inc)) : null,
+          s.exp ? h('span', { class: 'exp' }, money(s.exp)) : null),
+        items.map((t) => txnRow(t)));
+    }));
+}
+
+/** Μία γραμμή κίνησης (κοινή για λίστα και αναζήτηση) */
+export function txnRow(t, withDate = false) {
+  const acc = accountById(t.account_id)?.name || '—';
+  let catLine1 = 'Μεταφορά', catLine2 = '';
+  if (t.kind !== 'transfer') {
+    const c = categoryById(t.category_id);
+    const parent = c?.parent_id ? categoryById(c.parent_id) : null;
+    catLine1 = plain(parent ? parent.name : c?.name);
+    catLine2 = parent ? plain(c.name) : '';
+  }
+  const sub = t.kind === 'transfer' ? `${acc} → ${accountById(t.to_account_id)?.name || '—'}` : acc;
+  const p = withDate ? athensParts(t.occurred_at) : null;
+  return h('button', { class: 'row', onClick: () => go(`entry/${t.id}`) },
+    h('span', { class: 'row-cat' }, catLine1, catLine2 ? h('br') : null, catLine2),
+    h('span', { class: 'row-main' },
+      h('span', { class: 'row-note' }, t.note || (t.kind === 'transfer' ? 'Μεταφορά' : catLine1)),
+      h('span', { class: 'row-sub' }, withDate ? `${p.d}/${p.m + 1}/${p.y} · ${sub}` : sub)),
+    h('span', { class: `row-amt ${t.kind === 'income' ? 'inc' : t.kind === 'expense' ? 'exp' : 'tr'}` }, money(t.amount)));
+}
+
+function renderMonthly(body, totals, months) {
+  const all = months.flat();
+  totalsBar(totals, sums(all));
+  put(body, ...months.map((list, m) => ({ list, m })).reverse()
+    .filter(({ list }) => list.length)
+    .map(({ list, m }) => {
+      const s = sums(list);
+      return h('button', { class: 'row month-row', onClick: () => { state.m = m; view = 'daily'; refresh(); } },
+        h('span', { class: 'row-main' }, h('span', { class: 'row-note' }, MONTHS[m]), h('span', { class: 'row-sub' }, `${list.length} κινήσεις`)),
+        h('span', { class: 'month-sums' }, h('span', { class: 'inc' }, money(s.inc)), h('span', { class: 'exp' }, money(s.exp)),
+          h('span', { class: 'muted small' }, `Σύνολο ${money(s.net)}`)));
+    }));
+  if (!all.length) put(body, h('p', { class: 'empty' }, `Καμία κίνηση το ${MONTHS_SHORT[0]}–${MONTHS_SHORT[11]} ${state.y}`));
+}
+
+function outboxBanner() {
+  const n = outbox.list().length;
+  return n ? h('p', { class: 'offline-note', html: `${ICON.cloudOff} ${n} κινήσεις περιμένουν σύνδεση για αποστολή` }) : null;
+}
+
+/** Αναζήτηση σε όλα τα χρόνια (στη σημείωση) */
+function openSearch(root) {
+  const results = h('div', { class: 'scroll' });
+  let timer;
+  const input = h('input', { type: 'search', placeholder: 'Αναζήτηση σε όλα τα χρόνια…', 'aria-label': 'Αναζήτηση', onInput: () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const q = input.value.trim();
+      if (q.length < 2) { put(results, ); return; }
+      try {
+        const list = await txns.search(q);
+        const s = sums(list);
+        put(results, 
+          h('p', { class: 'muted small pad' }, `${list.length} κινήσεις · έξοδα ${money(s.exp)} · έσοδα ${money(s.inc)}`),
+          ...list.map((t) => txnRow(t, true)));
+      } catch (e) { put(results, h('p', { class: 'empty' }, e.message)); }
+    }, 300);
+  } });
+  put(root, 
+    h('header', { class: 'top' },
+      h('button', { class: 'icon-btn', 'aria-label': 'Κλείσιμο', html: ICON.close, onClick: () => refresh() }),
+      input),
+    results);
+  input.focus();
+}

@@ -1,0 +1,41 @@
+// =====================================================================
+// sw.js — Service worker: η εφαρμογή ανοίγει και χωρίς internet.
+//   * Αρχεία εφαρμογής: «network first» (πάντα η νεότερη έκδοση όταν υπάρχει σύνδεση),
+//     με εφεδρεία την cache όταν δεν υπάρχει.
+//   * Κλήσεις στο Supabase: ΠΟΤΕ από cache εδώ (τα δεδομένα τα χειρίζεται το db.js).
+// Ανέβασε το VERSION σε κάθε release για καθάρισμα παλιών αρχείων.
+// =====================================================================
+const VERSION = 'money-v0.1.0';
+const SHELL = [
+  './', './index.html', './manifest.webmanifest', './css/app.css',
+  './vendor/supabase.js', './vendor/xlsx.mini.min.js',
+  './js/main.js', './js/config.js',
+  './js/core/db.js', './js/core/format.js', './js/core/legacy.js', './js/core/log.js',
+  './js/core/router.js', './js/core/store.js', './js/core/ui.js',
+  './js/screens/accounts.js', './js/screens/entry.js', './js/screens/import.js', './js/screens/login.js',
+  './js/screens/logs.js', './js/screens/more.js', './js/screens/stats.js', './js/screens/transactions.js',
+  './icons/piggy.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return; // Supabase κ.λπ.: κατευθείαν δίκτυο
+  e.respondWith(
+    fetch(e.request)
+      .then((res) => {
+        if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
+        return res;
+      })
+      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html'))),
+  );
+});
