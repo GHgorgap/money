@@ -24,6 +24,8 @@ export async function loadRefs(force = false) {
 
 export const accountById = (id) => state.refs?.accounts.find((a) => a.id === id);
 export const categoryById = (id) => state.refs?.categories.find((c) => c.id === id);
+/** Ο λογαριασμός έρχεται αυτόματα από το λογιστήριο (Google Sheet); */
+export const isImportAccount = (id) => !!accountById(id)?.auto_import;
 export const balanceOf = (id) => Number(state.refs?.balances.find((b) => b.account_id === id)?.balance || 0);
 
 /** Κύριες κατηγορίες ενός είδους (income/expense), ορατές εκτός αν ζητηθούν και οι κρυφές */

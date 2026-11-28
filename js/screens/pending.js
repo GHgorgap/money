@@ -51,10 +51,12 @@ function pendingCard(it) {
     const amount = Number(String(amountIn.value).replace(',', '.'));
     if (action === 'create' && !select.value) { select.focus(); return; }
     const r = await guard(() => imports.resolve(it.id, action, select.value || null, amount > 0 ? amount : null),
-      action === 'skip' ? 'Παραλείφθηκε' : 'Καταχωρήθηκε');
+      { skip: 'Παραλείφθηκε', same: 'Ενώθηκε με την υπάρχουσα', create: 'Καταχωρήθηκε' }[action]);
     if (r !== undefined) { await refreshRefs().catch(() => {}); refresh(); }
   };
 
+  // Μοιάζει με κίνηση που πέρασες με το χέρι → «Ίδια» ή «Νέα»
+  const maybeSame = !!it.duplicate_of_txn_id;
   return h('div', { class: 'pending-card' },
     h('div', { class: 'pc-head' },
       h('span', { class: 'grow' }, h('b', {}, it.payee || '—'), ' · ', it.details || ''),
@@ -63,6 +65,10 @@ function pendingCard(it) {
     h('p', { class: 'pc-q' }, it.question || 'Τι κάνουμε;'),
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Κατηγορία'), select),
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Ποσό'), amountIn, h('span', { class: 'unit' }, '€')),
+    maybeSame ? h('div', { class: 'actions' },
+      h('button', { class: 'btn', onClick: () => done('skip') }, 'Παράλειψη'),
+      h('button', { class: 'btn', onClick: () => done('same') }, 'Ίδια'),
+      h('button', { class: 'btn btn-primary grow', onClick: () => done('create') }, 'Νέα')) :
     h('div', { class: 'actions' },
       h('button', { class: 'btn', onClick: () => done('skip') }, 'Παράλειψη'),
       small ? h('button', { class: 'btn', onClick: () => { amountIn.value = '5'; done('create'); } }, "Κάν' το 5") : null,

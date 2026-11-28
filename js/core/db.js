@@ -91,7 +91,7 @@ export const refs = {
     return cached('refs', 'db.refs', async () => {
       const [groups, accounts, categories, balances] = await Promise.all([
         run('db.refs.groups', sb.from('account_groups').select('id,name,sort_order').order('sort_order')),
-        run('db.refs.accounts', sb.from('accounts').select('id,name,group_id,sort_order,is_hidden,include_in_totals').order('sort_order')),
+        run('db.refs.accounts', sb.from('accounts').select('id,name,group_id,sort_order,is_hidden,include_in_totals,auto_import').order('sort_order')),
         run('db.refs.categories', sb.from('categories').select('id,kind,name,parent_id,sort_order,is_hidden').order('sort_order')),
         run('db.refs.balances', sb.from('v_account_balances').select('account_id,balance')),
       ]);
@@ -233,7 +233,7 @@ export const imports = {
   },
   async pending() {
     return run('db.imports.pending', sb.from('import_items')
-      .select('id,line_no,bank_label,payee,details,signed_amount,occurred_on,account_id,category_id,final_amount,question,batch:import_batches!inner(status)')
+      .select('id,line_no,bank_label,payee,details,signed_amount,occurred_on,account_id,category_id,final_amount,question,duplicate_of_txn_id,batch:import_batches!inner(status)')
       .eq('decision', 'pending').eq('batch.status', 'draft').order('occurred_on'));
   },
   /** Νέες αυτόματες εγγραφές (από τη στιγμή που τις είδες τελευταία φορά) */
@@ -245,6 +245,7 @@ export const imports = {
     const rows = await run('db.imports.seenAt', sb.from('user_settings').select('import_seen_at').limit(1));
     return rows[0]?.import_seen_at || new Date().toISOString();
   },
+  /** action: 'create' (Καταχώρηση/Νέα) | 'skip' (Παράλειψη) | 'same' (Ίδια με υπάρχουσα κίνηση) */
   async resolve(itemId, action, categoryId = null, amount = null) {
     return run('db.imports.resolve', sb.rpc('import_resolve',
       { p_item_id: itemId, p_action: action, p_category_id: categoryId, p_amount: amount, p_learn: true }));

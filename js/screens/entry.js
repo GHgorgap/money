@@ -7,11 +7,12 @@
 // =====================================================================
 import { h, put, ICON, toast, guard, confirmBox } from '../core/ui.js';
 import { txns } from '../core/db.js';
-import { state, loadRefs, refreshRefs, accountById, categoryById, mainCategories, subCategories, visibleAccounts } from '../core/store.js';
+import { state, loadRefs, refreshRefs, isImportAccount, accountById, categoryById, mainCategories, subCategories, visibleAccounts } from '../core/store.js';
 import { money, plain, dmyLong, parseAmount } from '../core/format.js';
 import { pickDateTime } from '../core/datepicker.js';
 import { go, back } from '../core/router.js';
 import { logInfo } from '../core/log.js';
+import { deleteWithUndo } from '../core/actions.js';
 
 const LAST_ACCOUNT = 'money.lastAccount';
 const KIND_LABEL = { income: 'Έσοδο', expense: 'Έξοδο', transfer: 'Μεταφορά' };
@@ -149,6 +150,13 @@ export default {
       if (f.kind === 'transfer' && !f.to_account_id) return toast('Διάλεξε λογαριασμό προορισμού', 'error');
       if (f.kind !== 'transfer' && !f.category_id) return toast('Διάλεξε κατηγορία', 'error');
       if (!(amount > 0)) return toast('Γράψε ποσό', 'error');
+      // Υπενθύμιση: οι τραπεζικοί λογαριασμοί έρχονται από το λογιστήριο (κίνδυνος διπλής εγγραφής)
+      if (!editId) {
+        const auto = [f.account_id, f.kind === 'transfer' ? f.to_account_id : null].filter(isImportAccount);
+        if (auto.length && !(await confirmBox(
+          `Ο λογαριασμός «${auto.map((id) => accountById(id)?.name).join(', ')}» έρχεται αυτόματα από το λογιστήριο. Σίγουρα να καταχωρηθεί και με το χέρι;`,
+          'Ναι, καταχώρηση'))) { logInfo('ui.entry', 'Ακύρωση: λογαριασμός λογιστηρίου', { account: f.account_id }); return; }
+      }
       save.disabled = true;
       const payload = { ...f, amount, note: f.note.trim() };
       const r = await guard(() => (editId ? txns.update(editId, payload) : txns.create(payload)),
@@ -160,10 +168,9 @@ export default {
       go('txns');
     }
 
+    // Ίδια διαγραφή με το swipe: χωρίς ερώτηση, με «Αναίρεση» για 5"
     async function onDelete() {
-      if (!(await confirmBox('Διαγραφή της κίνησης; Μπορεί να γίνει επαναφορά.', 'Διαγραφή'))) return;
-      const r = await guard(() => txns.remove(editId), 'Διαγράφηκε');
-      if (r !== undefined) { await refreshRefs().catch(() => {}); go('txns'); }
+      await deleteWithUndo(editId, { after: () => go('txns') });
     }
   },
 };

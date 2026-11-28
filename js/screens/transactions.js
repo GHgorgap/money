@@ -7,6 +7,8 @@ import { txns, outbox, imports } from '../core/db.js';
 import { state, loadRefs, accountById, categoryById } from '../core/store.js';
 import { money, MONTHS, MONTHS_SHORT, WEEKDAYS, athensParts, plain, dmy } from '../core/format.js';
 import { go, refresh } from '../core/router.js';
+import { swipeable } from '../core/swipe.js';
+import { deleteWithUndo, repeatTxn } from '../core/actions.js';
 
 let view = 'daily';  // daily | monthly
 
@@ -58,13 +60,13 @@ export default {
   },
 };
 
-function sums(list) {
+export function sums(list) {
   let inc = 0, exp = 0;
   for (const t of list) { if (t.kind === 'income') inc += +t.amount; else if (t.kind === 'expense') exp += +t.amount; }
   return { inc, exp, net: inc - exp };
 }
 
-function totalsBar(el, { inc, exp, net }) {
+export function totalsBar(el, { inc, exp, net }) {
   put(el, 
     h('div', {}, h('span', {}, 'Έσοδα'), h('b', { class: 'inc' }, money(inc))),
     h('div', {}, h('span', {}, 'Έξοδα'), h('b', { class: 'exp' }, money(exp))),
@@ -74,6 +76,14 @@ function totalsBar(el, { inc, exp, net }) {
 function renderDaily(body, totals, list, offline) {
   totalsBar(totals, sums(list));
   if (!list.length) { put(body, h('p', { class: 'empty' }, 'Καμία κίνηση αυτόν τον μήνα')); return; }
+  put(body,
+    offline ? h('p', { class: 'offline-note', html: `${ICON.cloudOff} Χωρίς σύνδεση — τελευταία αποθηκευμένα` }) : null,
+    daySections(list));
+}
+
+/** Κινήσεις ομαδοποιημένες ανά ημέρα (κοινό για Κινήσεις, κατηγορία, λογαριασμό).
+ *  signFor(t) → 'inc' | 'exp' για τα σύνολα ημέρας (π.χ. μεταφορές ενός λογαριασμού). */
+export function daySections(list, signFor = null) {
   const days = new Map();
   for (const t of list) {
     const p = athensParts(t.occurred_at);
@@ -81,10 +91,8 @@ function renderDaily(body, totals, list, offline) {
     if (!days.has(k)) days.set(k, { p, items: [] });
     days.get(k).items.push(t);
   }
-  put(body, 
-    offline ? h('p', { class: 'offline-note', html: `${ICON.cloudOff} Χωρίς σύνδεση — τελευταία αποθηκευμένα` }) : null,
-    ...[...days.values()].map(({ p, items }) => {
-      const s = sums(items);
+  return [...days.values()].map(({ p, items }) => {
+      const s = signFor ? signedSums(items, signFor) : sums(items);
       return h('section', { class: 'day' },
         h('div', { class: 'day-head' },
           h('span', { class: 'day-num' }, p.d),
@@ -92,12 +100,20 @@ function renderDaily(body, totals, list, offline) {
           h('span', { class: 'grow' }),
           s.inc ? h('span', { class: 'inc' }, money(s.inc)) : null,
           s.exp ? h('span', { class: 'exp' }, money(s.exp)) : null),
-        items.map((t) => txnRow(t)));
-    }));
+        items.map((t) => txnRow(t, false, signFor)));
+    });
 }
 
-/** Μία γραμμή κίνησης (κοινή για λίστα και αναζήτηση) */
-export function txnRow(t, withDate = false) {
+/** Σύνολα όπου κάθε κίνηση μετράει ως έσοδο/έξοδο σύμφωνα με signFor (και οι μεταφορές) */
+export function signedSums(list, signFor) {
+  let inc = 0, exp = 0;
+  for (const t of list) { if (signFor(t) === 'inc') inc += +t.amount; else exp += +t.amount; }
+  return { inc, exp, net: inc - exp };
+}
+
+/** Μία γραμμή κίνησης (κοινή για όλες τις λίστες) με swipe/hover για Διαγραφή & Επανάληψη.
+ *  signFor: προαιρετικά, χρώμα ποσού για μεταφορές από τη σκοπιά ενός λογαριασμού. */
+export function txnRow(t, withDate = false, signFor = null) {
   const acc = accountById(t.account_id)?.name || '—';
   let catLine1 = 'Μεταφορά', catLine2 = '';
   if (t.kind !== 'transfer') {
@@ -108,14 +124,16 @@ export function txnRow(t, withDate = false) {
   }
   const sub = t.kind === 'transfer' ? `${acc} → ${accountById(t.to_account_id)?.name || '—'}` : acc;
   // Αυτόματη εισαγωγή από λογιστήριο: μπλε φόντο + σημάδι
-  return h('button', { class: `row ${t.source === 'import' ? 'is-import' : ''}`, onClick: () => go(`entry/${t.id}`),
+  const amtClass = signFor ? signFor(t) : t.kind === 'income' ? 'inc' : t.kind === 'expense' ? 'exp' : 'tr';
+  const row = h('button', { class: `row ${t.source === 'import' ? 'is-import' : ''}`, onClick: () => go(`entry/${t.id}`),
     title: t.origin ? `Λογιστήριο: ${t.origin.payee || ''} · ${t.origin.details || ''} · ${money(Math.abs(t.origin.signed_amount))}` : null },
     h('span', { class: 'row-cat' }, catLine1, catLine2 ? h('br') : null, catLine2),
     h('span', { class: 'row-main' },
       h('span', { class: 'row-note' }, t.note || (t.kind === 'transfer' ? 'Μεταφορά' : catLine1)),
       h('span', { class: 'row-sub' }, t.source === 'import' ? h('span', { class: 'imp-badge' }, 'λογιστήριο') : null,
         withDate ? `${dmy(t.occurred_at)} · ${sub}` : sub)),
-    h('span', { class: `row-amt ${t.kind === 'income' ? 'inc' : t.kind === 'expense' ? 'exp' : 'tr'}` }, money(t.amount)));
+    h('span', { class: `row-amt ${amtClass}` }, money(t.amount)));
+  return swipeable(row, { onDelete: () => deleteWithUndo(t.id), onRepeat: () => repeatTxn(t.id) });
 }
 
 function renderMonthly(body, totals, months) {

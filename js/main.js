@@ -15,6 +15,7 @@ import more from './screens/more.js';
 import importScreen from './screens/import.js';
 import logsScreen from './screens/logs.js';
 import pendingScreen from './screens/pending.js';
+import listScreen from './screens/list.js';
 
 const app = document.getElementById('app');
 
@@ -43,7 +44,7 @@ async function boot() {
     tab('accounts', 'Λογαριασμοί', ICON.accounts), tab('more', 'Περισσότερα', ICON.more)));
 
   route('txns', transactions); route('entry', entry, { detail: true }); route('stats', stats);
-  route('accounts', accounts); route('more', more); route('import', importScreen); route('logs', logsScreen); route('pending', pendingScreen);
+  route('accounts', accounts); route('more', more); route('import', importScreen); route('logs', logsScreen); route('pending', pendingScreen); route('list', listScreen);
   announceUpdate();
   logInfo('boot', 'Εκκίνηση', { version: CONFIG.APP_VERSION, online: navigator.onLine });
   outbox.flush().catch(() => {});

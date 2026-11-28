@@ -31,6 +31,19 @@ export function toast(text, type = 'info', ms = 2600) {
   setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, ms);
 }
 
+/** Μήνυμα με κουμπί ενέργειας (π.χ. «Αναίρεση»). Η ενέργεια τρέχει το πολύ μία φορά. */
+export function toastAction(text, label, onAction, ms = 5000) {
+  document.querySelectorAll('.toast-action').forEach((t) => t.remove());   // ένα κάθε φορά
+  let done = false;
+  const close = () => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); };
+  const el = h('div', { class: 'toast toast-action', role: 'status' },
+    h('span', {}, text),
+    h('button', { class: 'toast-btn', onClick: () => { if (done) return; done = true; close(); onAction(); } }, label));
+  document.body.append(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(close, ms);
+}
+
 /** Ερώτηση επιβεβαίωσης χωρίς browser dialog (δεν μπλοκάρει) */
 export function confirmBox(text, okLabel = 'Ναι') {
   return new Promise((resolve) => {

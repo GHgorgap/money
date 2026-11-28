@@ -1,9 +1,10 @@
 // accounts.js — Οθόνη «Λογαριασμοί»: υπόλοιπα ανά ομάδα, πυκνή λίστα, κρυφοί με ένα πάτημα.
+// Πάτημα λογαριασμού → οι κινήσεις του ανά μήνα (#/list/acc/<id>).
 import { h, put, ICON, guard } from '../core/ui.js';
 import { refs } from '../core/db.js';
 import { state, loadRefs, refreshRefs, balanceOf } from '../core/store.js';
 import { money } from '../core/format.js';
-import { refresh } from '../core/router.js';
+import { refresh, go } from '../core/router.js';
 
 let editing = false;   // λειτουργία επεξεργασίας: εμφανίζει τα «ματάκια»
 
@@ -41,10 +42,13 @@ export default {
 
 function accountRow(a) {
   const bal = balanceOf(a.id);
-  return h('div', { class: `acc-row ${a.is_hidden ? 'is-hidden' : ''}` },
+  const open = () => { if (!editing) go(`list/acc/${a.id}`); };
+  return h('div', { class: `acc-row ${a.is_hidden ? 'is-hidden' : ''} ${editing ? '' : 'clickable'}`,
+    role: editing ? null : 'button', tabindex: editing ? null : '0',
+    onClick: open, onKeydown: (e) => { if (e.key === 'Enter') open(); } },
     h('span', { class: 'grow' }, a.name),
     h('span', { class: bal > 0 ? 'inc' : bal < 0 ? 'exp' : 'muted' }, money(bal)),
     editing ? h('button', { class: 'icon-btn ghost', 'aria-label': a.is_hidden ? 'Εμφάνιση' : 'Απόκρυψη',
       html: a.is_hidden ? ICON.eyeOff : ICON.eye,
-      onClick: async () => { await guard(() => refs.setHidden('accounts', a.id, !a.is_hidden)); await refreshRefs(); refresh(); } }) : null);
+      onClick: async (e) => { e.stopPropagation(); await guard(() => refs.setHidden('accounts', a.id, !a.is_hidden)); await refreshRefs(); refresh(); } }) : null);
 }

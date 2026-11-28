@@ -1,10 +1,11 @@
-// stats.js — «Στατιστικά»: σύνολα μήνα ανά κατηγορία με ποσοστό· πάτημα → υποκατηγορίες.
+// stats.js — «Στατιστικά»: σύνολα μήνα ανά κατηγορία με ποσοστό.
+// Πάτημα: κατηγορία με υποκατηγορίες → υποκατηγορίες· αλλιώς → οι κινήσεις της (#/list/cat/…).
 // (Τα αποθηκευμένα Reports έρχονται στην επόμενη φάση, πάνω στο ίδιο money.run_report.)
 import { h, put, ICON } from '../core/ui.js';
 import { stats } from '../core/db.js';
-import { state, loadRefs, categoryById } from '../core/store.js';
+import { state, loadRefs, categoryById, subCategories } from '../core/store.js';
 import { money, MONTHS, monthRange, plain } from '../core/format.js';
-import { refresh } from '../core/router.js';
+import { refresh, go } from '../core/router.js';
 
 let kind = 'expense';
 let parent = null;   // id κατηγορίας για ανάλυση σε υποκατηγορίες
@@ -31,7 +32,8 @@ export default {
       h('div', { class: 'seg' },
         h('button', { class: kind === 'income' ? 'on' : '', onClick: () => { kind = 'income'; parent = null; refresh(); } }, 'Έσοδα'),
         h('button', { class: kind === 'expense' ? 'on' : '', onClick: () => { kind = 'expense'; parent = null; refresh(); } }, 'Έξοδα')),
-      parent ? h('p', { class: 'muted small pad' }, plain(categoryById(parent)?.name)) : null,
+      parent ? h('button', { class: 'list-title link', onClick: () => go(`list/cat/${parent}`) },
+        h('b', {}, plain(categoryById(parent)?.name)), h('span', { class: 'muted small' }, 'Όλες οι κινήσεις ›')) : null,
       list);
 
     try {
@@ -40,13 +42,21 @@ export default {
       put(list, 
         h('div', { class: 'stat-total' }, h('span', {}, kind === 'expense' ? 'Σύνολο εξόδων' : 'Σύνολο εσόδων'), h('b', {}, money(total))),
         h('div', { class: 'bar' }, rows.map((r, i) => h('span', { style: { width: `${(100 * r.total) / (total || 1)}%`, background: COLORS[i % COLORS.length] } }))),
-        ...rows.map((r, i) => h('button', { class: 'row stat-row', onClick: () => { if (!parent && r.category_id) { parent = r.category_id; refresh(); } } },
+        ...rows.map((r, i) => h('button', { class: 'row stat-row', onClick: () => openRow(r) },
           h('span', { class: 'pct', style: { background: COLORS[i % COLORS.length] } }, `${Math.round((100 * r.total) / (total || 1))}%`),
           h('span', { class: 'grow' }, plain(r.name)),
-          h('span', {}, money(r.total)))),
+          h('span', {}, money(r.total)), h('span', { class: 'chev', html: ICON.right }))),
         rows.length ? null : h('p', { class: 'empty' }, 'Καμία κίνηση'));
     } catch (e) {
       put(list, h('p', { class: 'empty' }, e.message));
     }
   },
 };
+
+/** Πάτημα γραμμής: ανάλυση σε υποκατηγορίες ή λίστα κινήσεων */
+function openRow(r) {
+  if (!r.category_id) return;
+  if (!parent && subCategories(r.category_id, true).length) { parent = r.category_id; refresh(); return; }
+  // Στη λίστα υποκατηγοριών, η γραμμή της ίδιας της κύριας = κινήσεις χωρίς υποκατηγορία
+  go(`list/cat/${r.category_id}${parent && r.category_id === parent ? '/only' : ''}`);
+}
