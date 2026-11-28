@@ -2,7 +2,7 @@
 // main.js — Εκκίνηση: login → έλεγχος μέλους → καρτέλες → router.
 // =====================================================================
 import { CONFIG } from './config.js';
-import { h, put, ICON } from './core/ui.js';
+import { h, put, ICON, toast } from './core/ui.js';
 import { auth, outbox } from './core/db.js';
 import { route, start, go } from './core/router.js';
 import { logInfo, logError } from './core/log.js';
