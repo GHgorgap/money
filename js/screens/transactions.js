@@ -5,7 +5,7 @@
 import { h, put, ICON } from '../core/ui.js';
 import { txns, outbox } from '../core/db.js';
 import { state, loadRefs, accountById, categoryById } from '../core/store.js';
-import { money, MONTHS, MONTHS_SHORT, WEEKDAYS, athensParts, plain } from '../core/format.js';
+import { money, MONTHS, MONTHS_SHORT, WEEKDAYS, athensParts, plain, dmy } from '../core/format.js';
 import { go, refresh } from '../core/router.js';
 
 let view = 'daily';  // daily | monthly
@@ -107,12 +107,11 @@ export function txnRow(t, withDate = false) {
     catLine2 = parent ? plain(c.name) : '';
   }
   const sub = t.kind === 'transfer' ? `${acc} → ${accountById(t.to_account_id)?.name || '—'}` : acc;
-  const p = withDate ? athensParts(t.occurred_at) : null;
   return h('button', { class: 'row', onClick: () => go(`entry/${t.id}`) },
     h('span', { class: 'row-cat' }, catLine1, catLine2 ? h('br') : null, catLine2),
     h('span', { class: 'row-main' },
       h('span', { class: 'row-note' }, t.note || (t.kind === 'transfer' ? 'Μεταφορά' : catLine1)),
-      h('span', { class: 'row-sub' }, withDate ? `${p.d}/${p.m + 1}/${p.y} · ${sub}` : sub)),
+      h('span', { class: 'row-sub' }, withDate ? `${dmy(t.occurred_at)} · ${sub}` : sub)),
     h('span', { class: `row-amt ${t.kind === 'income' ? 'inc' : t.kind === 'expense' ? 'exp' : 'tr'}` }, money(t.amount)));
 }
 

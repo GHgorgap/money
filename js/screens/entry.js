@@ -8,7 +8,8 @@
 import { h, put, ICON, toast, guard, confirmBox } from '../core/ui.js';
 import { txns } from '../core/db.js';
 import { state, loadRefs, refreshRefs, accountById, categoryById, mainCategories, subCategories, visibleAccounts } from '../core/store.js';
-import { money, plain, toLocalInput, fromLocalInput, parseAmount } from '../core/format.js';
+import { money, plain, dmyLong, parseAmount } from '../core/format.js';
+import { pickDateTime } from '../core/datepicker.js';
 import { go, back } from '../core/router.js';
 import { logInfo } from '../core/log.js';
 
@@ -40,8 +41,12 @@ export default {
 
     // ---- Πεδία ----
     const kindBar = h('div', { class: 'kind-bar' });
-    const dateIn = h('input', { type: 'datetime-local', value: toLocalInput(f.occurred_at), 'aria-label': 'Ημερομηνία',
-      onChange: () => { f.occurred_at = fromLocalInput(dateIn.value); } });
+    // Ημερομηνία: δικό μας ελληνικό ημερολόγιο (dd/mm/yyyy), όχι του browser
+    const dateIn = h('button', { class: 'field-val', onClick: async (e) => {
+      e.preventDefault();
+      const iso = await pickDateTime(f.occurred_at);
+      if (iso) { f.occurred_at = iso; dateIn.textContent = dmyLong(iso); }
+    } }, dmyLong(f.occurred_at));
     const accBtn = h('button', { class: 'field-val', onClick: () => openPicker('account') });
     const toBtn = h('button', { class: 'field-val', onClick: () => openPicker('to') });
     const catBtn = h('button', { class: 'field-val', onClick: () => openPicker('category') });

@@ -3,6 +3,7 @@ import { h, put, ICON } from '../core/ui.js';
 import { logs } from '../core/db.js';
 import { localLogs, clearLocalLogs } from '../core/log.js';
 import { back, refresh } from '../core/router.js';
+import { dmyTime } from '../core/format.js';
 
 let source = 'local';
 let onlyErrors = true;
@@ -27,7 +28,7 @@ export default {
       if (onlyErrors) items = items.filter((l) => l.level === 'error' || l.level === 'warn');
       put(list, ...items.map((l) =>
         h('details', { class: `log log-${l.level}` },
-          h('summary', {}, h('span', { class: 'log-time' }, new Date(l.at).toLocaleString('el-GR')), ` ${l.source} — ${l.message}`),
+          h('summary', {}, h('span', { class: 'log-time' }, dmyTime(l.at)), ` ${l.source} — ${l.message}`),
           h('pre', {}, JSON.stringify(l.context, null, 2)))),
         items.length ? null : h('p', { class: 'empty' }, 'Τίποτα εδώ 👍'));
     } catch (e) {

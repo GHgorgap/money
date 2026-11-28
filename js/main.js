@@ -35,17 +35,18 @@ async function boot() {
   }
 
   const view = h('main', { class: 'view' });
+  const detail = h('aside', { class: 'detail', 'aria-label': 'Λεπτομέρειες' });
   const tab = (name, label, icon) => h('button', { 'data-tab': name, onClick: () => go(name) }, h('span', { html: icon }), label);
-  put(app, view, h('nav', { class: 'tabbar' },
+  put(app, view, detail, h('nav', { class: 'tabbar' },
     tab('txns', 'Κινήσεις', ICON.list), tab('stats', 'Στατιστικά', ICON.stats),
     tab('accounts', 'Λογαριασμοί', ICON.accounts), tab('more', 'Περισσότερα', ICON.more)));
 
-  route('txns', transactions); route('entry', entry); route('stats', stats);
+  route('txns', transactions); route('entry', entry, { detail: true }); route('stats', stats);
   route('accounts', accounts); route('more', more); route('import', importScreen); route('logs', logsScreen);
   announceUpdate();
   logInfo('boot', 'Εκκίνηση', { version: CONFIG.APP_VERSION, online: navigator.onLine });
   outbox.flush().catch(() => {});
-  await start(view, 'txns');
+  await start(view, detail, 'txns');
 }
 
 function registerServiceWorker() {

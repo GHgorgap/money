@@ -67,3 +67,38 @@ export function parseAmount(text) {
 
 /** Αφαιρεί emoji από ονόματα κατηγοριών για καθαρή εμφάνιση στη λίστα */
 export const plain = (s) => String(s ?? '').replace(/[\p{Extended_Pictographic}️]/gu, '').trim();
+
+// ---------------------------------------------------------------------
+// Ημερομηνίες: ΠΑΝΤΑ dd/mm/yyyy (κανόνας για όλες τις εφαρμογές). Μία πηγή για όλη την εφαρμογή.
+// ---------------------------------------------------------------------
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** 27/11/2026 */
+export function dmy(date) {
+  const p = athensParts(date);
+  return `${pad2(p.d)}/${pad2(p.m + 1)}/${p.y}`;
+}
+
+/** 27/11/2026 16:40 */
+export function dmyTime(date) {
+  const p = athensParts(date);
+  return `${dmy(date)} ${p.hh}:${p.mi}`;
+}
+
+/** Παρ 27/11/2026 · 16:40 (πεδίο ημερομηνίας στην καταχώρηση) */
+export function dmyLong(date) {
+  const p = athensParts(date);
+  return `${WEEKDAYS[p.wd]} ${dmy(date)} · ${p.hh}:${p.mi}`;
+}
+
+/** Από τοπικό κείμενο 'YYYY-MM-DDTHH:MM:SS' (ώρα Ελλάδας, όπως στο export) → 27/11/2026 */
+export function dmyFromLocalIso(s) {
+  if (!s) return '';
+  const [y, m, d] = s.slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
+}
+
+/** Από ημερομηνία + ώρα στην Ελλάδα → ISO UTC */
+export function athensToIso(y, m, d, hh = 0, mi = 0) {
+  return new Date(Date.parse(athensMidnightIso(y, m, d)) + (hh * 60 + mi) * 60000).toISOString();
+}

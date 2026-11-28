@@ -7,7 +7,7 @@ import { h, put, ICON, toast, confirmBox } from '../core/ui.js';
 import { legacy } from '../core/db.js';
 import { refreshRefs } from '../core/store.js';
 import { convertExport } from '../core/legacy.js';
-import { money } from '../core/format.js';
+import { money, dmyFromLocalIso } from '../core/format.js';
 import { back, go } from '../core/router.js';
 import { logError, logInfo } from '../core/log.js';
 
@@ -46,7 +46,7 @@ export default {
           h('dl', { class: 'facts' },
             fact('Κινήσεις', p.stats.transactions.toLocaleString('el-GR')),
             fact('Έξοδα / Έσοδα / Μεταφορές', `${p.stats.expense} / ${p.stats.income} / ${p.stats.transfer}`),
-            fact('Περίοδος', `${p.stats.from?.slice(0, 10)} → ${p.stats.to?.slice(0, 10)}`),
+            fact('Περίοδος', `${dmyFromLocalIso(p.stats.from)} → ${dmyFromLocalIso(p.stats.to)}`),
             fact('Λογαριασμοί', p.accounts.length),
             fact('Κατηγορίες', `${p.categories.length} (κρυφές: ${p.categories.filter((c) => c.hidden).length})`),
             fact('Σύνολο υπολοίπων', money(p.stats.total)),
