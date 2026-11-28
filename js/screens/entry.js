@@ -28,8 +28,10 @@ export default {
                 to_account_id: null, category_id: null, amount: '', note: '' };
     if (!accountById(f.account_id)) f.account_id = null;
     const sourceId = editId || repeatId;
+    let origin = null;   // αρχική γραμμή λογιστηρίου (μόνο σε επεξεργασία αυτόματης εισαγωγής)
     if (sourceId) {
       const t = await txns.get(sourceId);
+      if (editId && t.source === 'import') origin = t.origin;
       Object.assign(f, { kind: t.kind, account_id: t.account_id, to_account_id: t.to_account_id,
         category_id: t.category_id, amount: String(t.amount).replace('.', ','), note: t.note || '' });
       if (editId) f.occurred_at = t.occurred_at;
@@ -66,6 +68,10 @@ export default {
         editId ? h('button', { class: 'icon-btn ghost', 'aria-label': 'Επανάληψη', title: 'Επανάληψη', html: ICON.repeat, onClick: () => go(`entry/repeat/${editId}`) })
                : h('span', { class: 'icon-btn ghost', 'aria-hidden': 'true' })),
       kindBar,
+      origin ? h('div', { class: 'origin' },
+        h('span', { class: 'imp-badge' }, 'λογιστήριο'),
+        h('span', { class: 'grow' }, `${origin.payee || ''} · ${origin.details || ''}`),
+        h('b', {}, money(Math.abs(origin.signed_amount)))) : null,
       h('div', { class: 'fields' },
         field('Ημερομηνία', dateIn),
         field('Λογαριασμός', accBtn), toRow, catRow,

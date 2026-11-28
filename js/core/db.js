@@ -107,7 +107,9 @@ export const refs = {
 // ---------------------------------------------------------------------
 // Κινήσεις
 // ---------------------------------------------------------------------
-const TXN_COLS = 'id,kind,occurred_at,account_id,to_account_id,category_id,amount,note,source';
+// Κινήσεις + (για τις αυτόματες εισαγωγές) η αρχική γραμμή του λογιστηρίου
+const TXN_COLS = 'id,kind,occurred_at,account_id,to_account_id,category_id,amount,note,source,import_item_id,'
+  + 'origin:import_items!transactions_import_item_id_fkey(payee,details,signed_amount)';
 
 export const txns = {
   /** Κινήσεις ενός μήνα (ώρα Ελλάδας), νεότερες πρώτες */
@@ -218,6 +220,36 @@ export const legacy = {
     return verify;
   },
   async reset() { return run('db.legacy.reset', sb.rpc('legacy_reset')); },
+};
+
+// ---------------------------------------------------------------------
+// Εισαγωγές λογιστηρίου: banner, εκκρεμότητες, απαντήσεις
+// ---------------------------------------------------------------------
+export const imports = {
+  /** { new_count, pending } για το banner */
+  async status() {
+    if (!navigator.onLine) return { new_count: 0, pending: 0 };
+    return run('db.imports.status', sb.rpc('import_status'));
+  },
+  async pending() {
+    return run('db.imports.pending', sb.from('import_items')
+      .select('id,line_no,bank_label,payee,details,signed_amount,occurred_on,account_id,category_id,final_amount,question,batch:import_batches!inner(status)')
+      .eq('decision', 'pending').eq('batch.status', 'draft').order('occurred_on'));
+  },
+  /** Νέες αυτόματες εγγραφές (από τη στιγμή που τις είδες τελευταία φορά) */
+  async recent(sinceIso) {
+    return run('db.imports.recent', sb.from('transactions').select(TXN_COLS)
+      .eq('source', 'import').is('deleted_at', null).gt('created_at', sinceIso).order('occurred_at', { ascending: false }));
+  },
+  async seenAt() {
+    const rows = await run('db.imports.seenAt', sb.from('user_settings').select('import_seen_at').limit(1));
+    return rows[0]?.import_seen_at || new Date().toISOString();
+  },
+  async resolve(itemId, action, categoryId = null, amount = null) {
+    return run('db.imports.resolve', sb.rpc('import_resolve',
+      { p_item_id: itemId, p_action: action, p_category_id: categoryId, p_amount: amount, p_learn: true }));
+  },
+  async markSeen() { return run('db.imports.markSeen', sb.rpc('import_mark_seen')); },
 };
 
 // ---------------------------------------------------------------------

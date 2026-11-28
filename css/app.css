@@ -188,3 +188,23 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
   .toast { bottom: 32px; }
   .row:hover, .menu-item:hover { background: var(--bg2); }
 }
+
+/* ---- Αυτόματες εισαγωγές λογιστηρίου ---- */
+.row.is-import { background: #222c3b; }
+.row.is-import:active, .row.is-import:hover { background: #283447; }
+.imp-badge { display: inline-block; font-size: 10px; line-height: 1; padding: 2px 5px; margin-right: 6px; border-radius: 4px;
+             background: #2f4a72; color: #cfe1ff; vertical-align: 1px; }
+.origin { display: flex; align-items: center; gap: 8px; margin: 0 16px 6px; padding: 8px 10px; border-radius: 10px;
+          background: #222c3b; color: #c9d6ea; font-size: 13px; }
+.import-banner { display: flex; align-items: center; gap: 10px; margin: 4px 16px; padding: 9px 12px; border-radius: 12px;
+                 background: #2b3340; color: #dbe7ff; text-decoration: none; font-size: 13px; }
+.import-banner .dot { width: 8px; height: 8px; border-radius: 4px; background: var(--inc); flex: none; }
+.import-banner.has-pending { background: #3a3424; color: #f3dfb2; }
+.import-banner.has-pending .dot { background: var(--warn); }
+.import-banner b { color: inherit; }
+.group-head.warn { color: var(--warn); }
+.pending-card { margin: 8px 12px; padding: 12px; border-radius: 14px; background: var(--card); border-left: 4px solid var(--warn); }
+.pc-head { display: flex; gap: 10px; font-size: 15px; }
+.pc-q { margin: 8px 0 4px; color: #f3dfb2; font-size: 13px; }
+.pending-card .actions { padding: 10px 0 0; }
+.pending-card select.field-val { background: var(--bg); border: 1px solid var(--line2); border-radius: 10px; padding: 0 8px; height: 40px; }

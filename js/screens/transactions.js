@@ -3,7 +3,7 @@
 // Πάτημα σε κίνηση → επεξεργασία. Αναζήτηση σε όλα τα χρόνια.
 // =====================================================================
 import { h, put, ICON } from '../core/ui.js';
-import { txns, outbox } from '../core/db.js';
+import { txns, outbox, imports } from '../core/db.js';
 import { state, loadRefs, accountById, categoryById } from '../core/store.js';
 import { money, MONTHS, MONTHS_SHORT, WEEKDAYS, athensParts, plain, dmy } from '../core/format.js';
 import { go, refresh } from '../core/router.js';
@@ -36,7 +36,7 @@ export default {
           title,
           h('button', { class: 'icon-btn ghost', 'aria-label': 'Επόμενο', html: ICON.right, onClick: () => shift(1) })),
         h('span', { class: 'icon-btn ghost', 'aria-hidden': 'true' })),
-      tabs, totals, outboxBanner(), body,
+      tabs, totals, outboxBanner(), importBanner(), body,
       h('button', { class: 'fab', 'aria-label': 'Νέα κίνηση', html: ICON.plus, onClick: () => go('entry') }));
 
     async function load() {
@@ -107,11 +107,14 @@ export function txnRow(t, withDate = false) {
     catLine2 = parent ? plain(c.name) : '';
   }
   const sub = t.kind === 'transfer' ? `${acc} → ${accountById(t.to_account_id)?.name || '—'}` : acc;
-  return h('button', { class: 'row', onClick: () => go(`entry/${t.id}`) },
+  // Αυτόματη εισαγωγή από λογιστήριο: μπλε φόντο + σημάδι
+  return h('button', { class: `row ${t.source === 'import' ? 'is-import' : ''}`, onClick: () => go(`entry/${t.id}`),
+    title: t.origin ? `Λογιστήριο: ${t.origin.payee || ''} · ${t.origin.details || ''} · ${money(Math.abs(t.origin.signed_amount))}` : null },
     h('span', { class: 'row-cat' }, catLine1, catLine2 ? h('br') : null, catLine2),
     h('span', { class: 'row-main' },
       h('span', { class: 'row-note' }, t.note || (t.kind === 'transfer' ? 'Μεταφορά' : catLine1)),
-      h('span', { class: 'row-sub' }, withDate ? `${dmy(t.occurred_at)} · ${sub}` : sub)),
+      h('span', { class: 'row-sub' }, t.source === 'import' ? h('span', { class: 'imp-badge' }, 'λογιστήριο') : null,
+        withDate ? `${dmy(t.occurred_at)} · ${sub}` : sub)),
     h('span', { class: `row-amt ${t.kind === 'income' ? 'inc' : t.kind === 'expense' ? 'exp' : 'tr'}` }, money(t.amount)));
 }
 
@@ -128,6 +131,21 @@ function renderMonthly(body, totals, months) {
           h('span', { class: 'muted small' }, `Σύνολο ${money(s.net)}`)));
     }));
   if (!all.length) put(body, h('p', { class: 'empty' }, `Καμία κίνηση το ${MONTHS_SHORT[0]}–${MONTHS_SHORT[11]} ${state.y}`));
+}
+
+/** Banner «Μπήκαν Ν νέες εγγραφές από το λογιστήριο» (φορτώνει ασύγχρονα, δεν καθυστερεί τη λίστα) */
+function importBanner() {
+  const el = h('a', { class: 'import-banner', href: '#/pending', hidden: true });
+  imports.status().then((st) => {
+    if (!st || (!st.new_count && !st.pending)) return;
+    const parts = [];
+    if (st.new_count) parts.push(`Μπήκαν ${st.new_count} νέες εγγραφές από το λογιστήριο`);
+    if (st.pending) parts.push(`${st.pending} θέλουν απόφαση`);
+    put(el, h('span', { class: 'dot' }), h('span', { class: 'grow' }, parts.join(' · ')), h('b', {}, 'Δες ›'));
+    el.classList.toggle('has-pending', !!st.pending);
+    el.hidden = false;
+  }).catch(() => {});
+  return el;
 }
 
 function outboxBanner() {

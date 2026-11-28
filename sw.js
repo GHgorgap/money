@@ -5,7 +5,7 @@
 //   * Κλήσεις στο Supabase: ΠΟΤΕ από cache εδώ (τα δεδομένα τα χειρίζεται το db.js).
 // Ανέβασε το VERSION σε κάθε release για καθάρισμα παλιών αρχείων.
 // =====================================================================
-const VERSION = 'money-v0.1.4';
+const VERSION = 'money-v0.2.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './vendor/supabase.js', './vendor/xlsx.mini.min.js',
@@ -13,7 +13,7 @@ const SHELL = [
   './js/core/datepicker.js', './js/core/db.js', './js/core/format.js', './js/core/legacy.js', './js/core/log.js',
   './js/core/router.js', './js/core/store.js', './js/core/ui.js',
   './js/screens/accounts.js', './js/screens/entry.js', './js/screens/import.js', './js/screens/login.js',
-  './js/screens/logs.js', './js/screens/more.js', './js/screens/stats.js', './js/screens/transactions.js',
+  './js/screens/logs.js', './js/screens/more.js', './js/screens/pending.js', './js/screens/stats.js', './js/screens/transactions.js',
   './icons/piggy.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
 ];
 
