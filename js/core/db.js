@@ -262,6 +262,12 @@ export const stats = {
       run('db.stats.categoryTotals', sb.rpc('category_totals', { p_from: from, p_to: to, p_kind: kind, p_parent: parent })));
     return data;
   },
+  /** Σειρά ανά μήνα για το γράφημα. Επιστρέφει { data:[{month:'YYYY-MM-DD', value}], offline } */
+  async series({ end, months = 18, kind = 'expense', categoryIds = null, accountId = null }) {
+    const key = `ser.${end}.${months}.${kind}.${accountId || (categoryIds || []).join(',') || 'all'}`;
+    return cached(key, 'db.stats', () => run('db.stats.series', sb.rpc('monthly_series', {
+      p_end_month: end, p_months: months, p_kind: kind, p_category_ids: categoryIds, p_account_id: accountId })));
+  },
 };
 
 // ---------------------------------------------------------------------

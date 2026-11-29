@@ -3,6 +3,7 @@
 //   #/list/cat/<id>        κατηγορία (+ οι υποκατηγορίες της)
 //   #/list/cat/<id>/only   μόνο η ίδια η κατηγορία (όχι οι υποκατηγορίες)
 //   #/list/acc/<id>        λογαριασμός (και μεταφορές προς/από αυτόν)
+// Πάνω: γράφημα ανά μήνα (σύνολο κατηγορίας ή υπόλοιπο λογαριασμού στο τέλος μήνα).
 // Δεδομένα από την ίδια cache μήνα με τις Κινήσεις → δουλεύει και offline.
 // =====================================================================
 import { h, put, ICON } from '../core/ui.js';
@@ -12,6 +13,7 @@ import { money, MONTHS, plain } from '../core/format.js';
 import { back } from '../core/router.js';
 import { daySections, signedSums, sums, totalsBar } from './transactions.js';
 import { logInfo } from '../core/log.js';
+import { monthChart } from '../core/chart.js';
 
 const screen = {
   tab: 'stats',
@@ -34,6 +36,11 @@ const screen = {
     const title = h('div', { class: 'month-title' });
     const totals = h('div', { class: 'totals' });
     const body = h('div', { class: 'scroll' });
+    const chart = monthChart({
+      query: isAcc ? { accountId: id } : { kind: cat.kind, categoryIds: [...catIds] },
+      tone: isAcc ? 'bal' : cat.kind === 'income' ? 'inc' : 'exp',
+      onPick: (y, m) => { state.y = y; state.m = m; load(); },
+    });
     const shift = (d) => { state.m += d; if (state.m < 0) { state.m = 11; state.y -= 1; } if (state.m > 11) { state.m = 0; state.y += 1; } load(); };
 
     put(root,
@@ -46,10 +53,11 @@ const screen = {
         h('span', { class: 'icon-btn ghost', 'aria-hidden': 'true' })),
       h('div', { class: 'list-title' }, h('b', {}, name),
         isAcc ? h('span', { class: 'muted small' }, `Υπόλοιπο σήμερα ${money(balanceOf(id))}`) : null),
-      totals, body);
+      totals, chart.el, body);
 
     async function load() {
       title.textContent = `${MONTHS[state.m]} ${state.y}`;
+      chart.show(state.y, state.m);
       put(body, h('p', { class: 'empty' }, 'Φόρτωση…'));
       try {
         const { data, offline } = await txns.month(state.y, state.m);
@@ -57,8 +65,8 @@ const screen = {
         if (isAcc) {
           const s = signedSums(list, signFor);
           put(totals,
-            h('div', {}, h('span', {}, 'Μπήκαν'), h('b', { class: 'inc' }, money(s.inc))),
-            h('div', {}, h('span', {}, 'Βγήκαν'), h('b', { class: 'exp' }, money(s.exp))),
+            h('div', {}, h('span', {}, 'Εισροές'), h('b', { class: 'inc' }, money(s.inc))),
+            h('div', {}, h('span', {}, 'Εκροές'), h('b', { class: 'exp' }, money(s.exp))),
             h('div', {}, h('span', {}, 'Διαφορά'), h('b', {}, money(s.net))));
         } else {
           totalsBar(totals, sums(list));

@@ -240,3 +240,30 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 @media (hover: hover) { .acc-row.clickable:hover { background: var(--bg2); } }
 .stat-row .chev { display: flex; color: var(--muted); margin-right: -6px; }
 .stat-row .chev svg { width: 16px; height: 16px; }
+
+/* ---- Γράφημα ανά μήνα (Στατιστικά, κινήσεις κατηγορίας/λογαριασμού) ---- */
+.mchart { border-bottom: 1px solid var(--line); --c: var(--exp); }
+.mchart.tone-inc { --c: var(--inc); }
+.mchart.tone-bal { --c: var(--ok); }
+.mchart-bar { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 6px 16px;
+              border: 0; background: none; color: var(--muted); font-size: 12px; text-align: left; }
+.mchart-chev { display: flex; transform: rotate(90deg); transition: transform .2s; }
+.mchart-chev svg { width: 14px; height: 14px; }
+.mchart.is-hidden .mchart-chev { transform: rotate(0deg); }
+.mchart.is-hidden .mchart-body { display: none; }
+.mchart-scroll { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.mchart-scroll::-webkit-scrollbar { display: none; }
+.mchart svg { display: block; }
+.mchart .line { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linejoin: round; }
+.mchart .zero { stroke: var(--muted); stroke-dasharray: 3 4; opacity: .5; }
+.mchart .pt circle { fill: var(--c); }
+.mchart .pt.on circle { fill: #fff; stroke: var(--c); stroke-width: 3; }
+.mchart .hit { fill: transparent; cursor: pointer; }
+.mchart .pt:focus { outline: none; }
+.mchart .pt:focus .hit, .mchart .pt.on .hit { fill: rgba(255,255,255,.04); }
+.mchart text { text-anchor: middle; font-size: 10.5px; fill: var(--muted); }
+.mchart .pt.on .val { fill: var(--text); font-weight: 600; }
+.mchart .mon { font-size: 12px; }
+.mchart .pt.on .mon { fill: var(--c); font-weight: 600; }
+.mchart .yr { font-size: 9.5px; opacity: .8; }
+@media (hover: hover) { .mchart .pt:hover .hit { fill: rgba(255,255,255,.05); } }
