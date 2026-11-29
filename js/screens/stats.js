@@ -1,11 +1,14 @@
-// stats.js — «Στατιστικά»: σύνολα μήνα ανά κατηγορία με ποσοστό.
-// Πάνω: γράφημα ανά μήνα (σύνολο τύπου ή της κατηγορίας)· πάτημα σημείου = μετάβαση στον μήνα.
+// stats.js — «Στατιστικά»: σύνολα περιόδου (Εβδομάδα/Μήνας/Έτος/Περίοδος) ανά κατηγορία με ποσοστό.
+// Dropdown περιόδου + «Αναφορές» (αποθηκευμένα φίλτρα) στην ίδια κεφαλίδα.
+// Πάνω: γράφημα (σύνολο τύπου ή της κατηγορίας)· πάτημα σημείου = μετάβαση στο διάστημα.
 // Πάτημα: κατηγορία με υποκατηγορίες → υποκατηγορίες· αλλιώς → οι κινήσεις της (#/list/cat/…).
 // (Τα αποθηκευμένα Reports έρχονται στην επόμενη φάση, πάνω στο ίδιο money.run_report.)
 import { h, put, ICON } from '../core/ui.js';
 import { stats } from '../core/db.js';
-import { state, loadRefs, categoryById, subCategories } from '../core/store.js';
-import { money, MONTHS, monthRange, plain } from '../core/format.js';
+import { loadRefs, categoryById, subCategories } from '../core/store.js';
+import { money, plain } from '../core/format.js';
+import { current, isoRange, setPeriod } from '../core/period.js';
+import { periodBar } from '../core/periodbar.js';
 import { refresh, go } from '../core/router.js';
 import { monthChart } from '../core/chart.js';
 
@@ -18,25 +21,18 @@ export default {
   tab: 'stats',
   async render(root) {
     await loadRefs();
-    const [from, to] = monthRange(state.y, state.m);
-    const shift = (d) => { state.m += d; if (state.m < 0) { state.m = 11; state.y -= 1; } if (state.m > 11) { state.m = 0; state.y += 1; } refresh(); };
+    const period = current();
+    const [from, to] = isoRange(period);
     const list = h('div', { class: 'scroll' }, h('p', { class: 'empty' }, 'Φόρτωση…'));
     const chart = monthChart({
       query: { kind, categoryIds: parent ? [parent, ...subCategories(parent, true).map((c) => c.id)] : null },
       tone: kind === 'income' ? 'inc' : 'exp',
-      onPick: (y, m) => { state.y = y; state.m = m; refresh(); },
+      onPick: (p) => { setPeriod(p); refresh(); },
     });
-    chart.show(state.y, state.m);
+    chart.show(period);
 
     put(root, 
-      h('header', { class: 'top' },
-        parent ? h('button', { class: 'icon-btn ghost', 'aria-label': 'Πίσω', html: ICON.left, onClick: () => { parent = null; refresh(); } })
-               : h('span', { class: 'icon-btn ghost', 'aria-hidden': 'true' }),
-        h('div', { class: 'month-nav' },
-          h('button', { class: 'icon-btn ghost', 'aria-label': 'Προηγούμενος', html: ICON.left, onClick: () => shift(-1) }),
-          h('div', { class: 'month-title' }, `${MONTHS[state.m]} ${state.y}`),
-          h('button', { class: 'icon-btn ghost', 'aria-label': 'Επόμενος', html: ICON.right, onClick: () => shift(1) })),
-        h('span', { class: 'icon-btn ghost', 'aria-hidden': 'true' })),
+      periodBar({ onChange: refresh, reports: true, onBack: parent ? () => { parent = null; refresh(); } : null }),
       h('div', { class: 'seg' },
         h('button', { class: kind === 'income' ? 'on' : '', onClick: () => { kind = 'income'; parent = null; refresh(); } }, 'Έσοδα'),
         h('button', { class: kind === 'expense' ? 'on' : '', onClick: () => { kind = 'expense'; parent = null; refresh(); } }, 'Έξοδα')),

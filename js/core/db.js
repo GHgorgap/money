@@ -115,8 +115,13 @@ export const txns = {
   /** Κινήσεις ενός μήνα (ώρα Ελλάδας), νεότερες πρώτες */
   async month(y, m) {
     const [from, to] = monthRange(y, m);
-    return cached(`month.${y}.${m}`, 'db.txns.month', () =>
-      run('db.txns.month', sb.from('transactions').select(TXN_COLS)
+    return txns.range(from, to, `month.${y}.${m}`);
+  },
+
+  /** Κινήσεις διαστήματος [from, to) (ISO), νεότερες πρώτες· cache για offline */
+  async range(from, to, key = `range.${from}.${to}`) {
+    return cached(key, 'db.txns.range', () =>
+      run('db.txns.range', sb.from('transactions').select(TXN_COLS)
         .is('deleted_at', null).gte('occurred_at', from).lt('occurred_at', to)
         .order('occurred_at', { ascending: false }).limit(5000)));
   },
@@ -262,11 +267,48 @@ export const stats = {
       run('db.stats.categoryTotals', sb.rpc('category_totals', { p_from: from, p_to: to, p_kind: kind, p_parent: parent })));
     return data;
   },
-  /** Σειρά ανά μήνα για το γράφημα. Επιστρέφει { data:[{month:'YYYY-MM-DD', value}], offline } */
-  async series({ end, months = 18, kind = 'expense', categoryIds = null, accountId = null }) {
-    const key = `ser.${end}.${months}.${kind}.${accountId || (categoryIds || []).join(',') || 'all'}`;
-    return cached(key, 'db.stats', () => run('db.stats.series', sb.rpc('monthly_series', {
-      p_end_month: end, p_months: months, p_kind: kind, p_category_ids: categoryIds, p_account_id: accountId })));
+  /** Σειρά για το γράφημα (unit: week|month|year). Επιστρέφει { data:[{start:'YYYY-MM-DD', value}], offline } */
+  async series({ unit = 'month', end, count = 18, kind = 'expense', categoryIds = null, accountId = null }) {
+    const key = `ser.${unit}.${end}.${count}.${kind}.${accountId || (categoryIds || []).join(',') || 'all'}`;
+    return cached(key, 'db.stats', () => run('db.stats.series', sb.rpc('period_series', {
+      p_unit: unit, p_end: end, p_count: count, p_kind: kind, p_category_ids: categoryIds, p_account_id: accountId })));
+  },
+};
+
+// ---------------------------------------------------------------------
+// Αναφορές (αποθηκευμένα φίλτρα). Το φίλτρο εκτελείται από τις κοινές
+// money.report_transactions / money.run_report (ίδιες με την Αναζήτηση).
+// ---------------------------------------------------------------------
+export const reports = {
+  async list() {
+    return cached('reports', 'db.reports', () =>
+      run('db.reports.list', sb.from('saved_reports').select('id,name,filters,sort_order').order('sort_order').order('name')));
+  },
+  async get(id) {
+    return run('db.reports.get', sb.from('saved_reports').select('id,name,filters').eq('id', id).single());
+  },
+  /** Νέα ή αλλαγή (με id). Επιστρέφει τη γραμμή. */
+  async save({ id, name, filters }) {
+    const q = id ? sb.from('saved_reports').update({ name, filters }).eq('id', id)
+                 : sb.from('saved_reports').insert({ name, filters });
+    const row = await run('db.reports.save', q.select('id,name,filters').single());
+    logInfo('db.reports', id ? 'Αλλαγή αναφοράς' : 'Νέα αναφορά', { id: row.id, name });
+    return row;
+  },
+  async remove(id) {
+    await run('db.reports.remove', sb.from('saved_reports').delete().eq('id', id));
+    logInfo('db.reports', 'Διαγραφή αναφοράς', { id });
+  },
+  /** Σύνολα + ανά κατηγορία (run_report) και οι κινήσεις (report_transactions), μαζί */
+  async run(filters) {
+    const key = `rep.${JSON.stringify(filters)}`;
+    return cached(key, 'db.reports', async () => {
+      const [summary, rows] = await Promise.all([
+        run('db.reports.summary', sb.rpc('run_report', { p_filters: filters })),
+        run('db.reports.rows', sb.rpc('report_transactions', { p_filters: filters }).select(TXN_COLS).limit(2000)),
+      ]);
+      return { summary, rows };
+    });
   },
 };
 

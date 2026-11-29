@@ -267,3 +267,51 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .mchart .pt.on .mon { fill: var(--c); font-weight: 600; }
 .mchart .yr { font-size: 9.5px; opacity: .8; }
 @media (hover: hover) { .mchart .pt:hover .hit { fill: rgba(255,255,255,.05); } }
+
+/* ---- Κεφαλίδα περιόδου (Εβδομάδα / Μήνας / Έτος / Περίοδος) ---- */
+.period-select { height: 34px; max-width: 112px; padding: 0 26px 0 10px; border-radius: 10px; border: 1px solid var(--line2);
+                 background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa0ab' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 9px center;
+                 color: var(--text); font-size: 14px; -webkit-appearance: none; appearance: none; }
+.month-title-btn { border: 0; background: none; color: inherit; padding: 0; min-width: 0; }
+.month-title-btn .month-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-heading { display: block; text-align: center; padding: 4px 0 8px; font-size: 15px; }
+
+/* ---- Αναφορές ---- */
+.center { text-align: center; } .block { display: block; }
+.btn.small { height: 34px; padding: 0 12px; font-size: 14px; }
+.rep-editor { border-bottom: 1px solid var(--line); }
+.rep-editor input[type=text], .rep-editor input[type=search] { flex: 1; min-width: 0; height: 44px; border: 0; background: none; font-size: 16px; color: var(--text); }
+.rep-editor input:focus { outline: none; }
+.rep-editor select.field-val { background: var(--bg); border: 1px solid var(--line2); border-radius: 10px; padding: 0 8px; height: 40px; color: var(--text); }
+.rep-editor button.field-val { border: 1px solid var(--line2); border-radius: 10px; height: 40px; text-align: center; color: var(--text); }
+.checks { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 0; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+details.picker { margin: 0 16px; border-bottom: 1px solid #30333b; }
+details.picker summary { display: flex; align-items: center; gap: 8px; min-height: 46px; cursor: pointer; list-style: none; font-size: 15px; }
+details.picker summary::-webkit-details-marker { display: none; }
+details.picker summary::after { content: '›'; color: var(--muted); font-size: 20px; transition: transform .2s; }
+details.picker[open] summary::after { transform: rotate(90deg); }
+details.picker summary .muted { max-width: 55%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+details.picker > .check { padding-left: 4px; border-top: 1px solid var(--line); }
+details.picker > .check.sub { padding-left: 34px; font-size: 14px; color: var(--muted); }
+.picker-group { padding: 12px 4px 4px; font-size: 12px; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+.rep-del { width: auto !important; padding: 0 14px !important; }
+.section-title { padding: 14px 16px 6px; font-size: 13px; color: var(--muted); }
+.rep-cats .stat-row { cursor: default; gap: 10px; }
+/* κεφαλίδα περιόδου: το dropdown δεν κόβεται ποτέ, ο τίτλος μικραίνει */
+.top .period-select { flex: none; max-width: 104px; }
+.top .month-nav { min-width: 0; gap: 0; }
+.month-title-btn { flex: 1 1 auto; min-width: 0; }
+.month-title-btn .month-title { min-width: 0; }
+/* εβδομάδα/περίοδος: δύο γραμμές («από –» / «έως») ώστε να φαίνεται ολόκληρη η dd/mm/yyyy */
+.month-title-btn .month-title.long { font-size: 13.5px; line-height: 1.25; white-space: pre-line; overflow: visible; }
+.top .period-select { max-width: 118px; font-size: 13.5px; }
+/* στενό κινητό με «πίσω»: λίγο πιο σφιχτά τα βελάκια ώστε να χωράει «Σεπτέμβριος 2026» */
+@media (max-width: 480px) {
+  .top:has(.period-select) { gap: 2px; padding-left: 4px; padding-right: 8px; }
+  .top .month-nav .icon-btn { width: 34px; }
+  .top .month-nav .month-title { font-size: 15px; }
+  .top .month-nav .month-title.long { font-size: 13px; }
+  .top .period-select { max-width: 108px; padding-left: 8px; }
+}

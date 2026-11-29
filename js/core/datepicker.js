@@ -3,13 +3,17 @@
 // που δείχνει αμερικάνικη μορφή). Μορφή πάντα dd/mm/yyyy, εβδομάδα από Δευτέρα.
 //
 // Χρήση: const iso = await pickDateTime(currentIso);   // null αν ακυρωθεί
+//        const iso = await pickDate(currentIso, 'Από');  // μόνο ημέρα (00:00), με τίτλο
 // =====================================================================
 import { h, put, ICON } from './ui.js';
 import { athensParts, athensToIso, MONTHS } from './format.js';
 
 const WD_MON_FIRST = ['Δε', 'Τρ', 'Τε', 'Πε', 'Πα', 'Σα', 'Κυ'];
 
-export function pickDateTime(currentIso) {
+/** Μόνο ημέρα (χωρίς ώρα) — για περιόδους */
+export const pickDate = (currentIso, heading = 'Ημερομηνία') => pickDateTime(currentIso, { time: false, heading });
+
+export function pickDateTime(currentIso, { time = true, heading = null } = {}) {
   return new Promise((resolve) => {
     const cur = athensParts(currentIso || new Date());
     const today = athensParts(new Date());
@@ -24,7 +28,7 @@ export function pickDateTime(currentIso) {
     const grid = h('div', { class: 'cal-grid' });
 
     const close = (value) => { wrap.remove(); resolve(value); };
-    const done = () => close(athensToIso(sel.y, sel.m, sel.d, +hour.value, +minute.value));
+    const done = () => close(athensToIso(sel.y, sel.m, sel.d, time ? +hour.value : 0, time ? +minute.value : 0));
     const shift = (dm) => { const t = view.y * 12 + view.m + dm; view = { y: Math.floor(t / 12), m: t % 12 }; paint(); };
     const quick = (daysAgo) => {
       const p = athensParts(Date.now() - daysAgo * 86400000);
@@ -48,7 +52,8 @@ export function pickDateTime(currentIso) {
     }
 
     const wrap = h('div', { class: 'modal-wrap', onClick: (e) => e.target === wrap && close(null) },
-      h('div', { class: 'modal cal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Ημερομηνία' },
+      h('div', { class: 'modal cal', role: 'dialog', 'aria-modal': 'true', 'aria-label': heading || 'Ημερομηνία' },
+        heading ? h('b', { class: 'cal-heading' }, heading) : null,
         h('div', { class: 'cal-head' },
           h('button', { class: 'icon-btn ghost', 'aria-label': 'Προηγούμενος μήνας', html: ICON.left, onClick: () => shift(-1) }),
           title,
@@ -57,7 +62,7 @@ export function pickDateTime(currentIso) {
         h('div', { class: 'cal-quick' },
           h('button', { class: 'chip', onClick: () => quick(0) }, 'Σήμερα'),
           h('button', { class: 'chip', onClick: () => quick(1) }, 'Χθες')),
-        h('div', { class: 'cal-time' }, h('span', { class: 'muted grow' }, 'Ώρα'), hour, h('b', {}, ':'), minute),
+        time ? h('div', { class: 'cal-time' }, h('span', { class: 'muted grow' }, 'Ώρα'), hour, h('b', {}, ':'), minute) : null,
         h('div', { class: 'modal-actions' },
           h('button', { class: 'btn', onClick: () => close(null) }, 'Άκυρο'),
           h('button', { class: 'btn btn-primary', onClick: done }, 'ΟΚ'))));
