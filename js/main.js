@@ -21,6 +21,7 @@ import pendingScreen from './screens/pending.js';
 import listScreen from './screens/list.js';
 import reportScreen from './screens/reports.js';
 import compareScreen from './screens/compare.js';
+import voiceScreen from './screens/voice.js';
 
 const app = document.getElementById('app');
 
@@ -54,7 +55,7 @@ async function boot() {
     tab('accounts', 'Λογαριασμοί', ICON.accounts), tab('more', 'Περισσότερα', ICON.more)));
 
   route('txns', transactions); route('entry', entry, { detail: true }); route('stats', stats);
-  route('accounts', accounts); route('more', more); route('import', importScreen); route('logs', logsScreen); route('pending', pendingScreen); route('list', listScreen); route('report', reportScreen); route('compare', compareScreen);
+  route('accounts', accounts); route('more', more); route('import', importScreen); route('logs', logsScreen); route('pending', pendingScreen); route('list', listScreen); route('report', reportScreen); route('compare', compareScreen); route('voice', voiceScreen, { detail: true });
   announceUpdate();
   logInfo('boot', 'Εκκίνηση', { version: CONFIG.APP_VERSION, online: navigator.onLine });
   outbox.flush().catch(() => {});

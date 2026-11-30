@@ -5,7 +5,7 @@
 //   * Κλήσεις στο Supabase: ΠΟΤΕ από cache εδώ (τα δεδομένα τα χειρίζεται το db.js).
 // Ανέβασε το VERSION σε κάθε release για καθάρισμα παλιών αρχείων.
 // =====================================================================
-const VERSION = 'money-v0.10.9';
+const VERSION = 'money-v0.11.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './vendor/supabase.js', './vendor/xlsx.mini.min.js',
@@ -13,7 +13,7 @@ const SHELL = [
   './js/core/actions.js', './js/core/chart.js', './js/core/period.js', './js/core/push.js', './js/core/lock.js', './js/core/periodbar.js', './js/core/datepicker.js', './js/core/db.js', './js/core/format.js', './js/core/legacy.js', './js/core/log.js', './js/core/swipe.js', './js/core/viewport.js',
   './js/core/router.js', './js/core/store.js', './js/core/ui.js',
   './js/screens/accounts.js', './js/screens/entry.js', './js/screens/import.js', './js/screens/login.js',
-  './js/screens/list.js', './js/screens/compare.js', './js/screens/reports.js', './js/screens/logs.js', './js/screens/more.js', './js/screens/pending.js', './js/screens/stats.js', './js/screens/transactions.js',
+  './js/screens/list.js', './js/screens/compare.js', './js/screens/voice.js', './js/screens/reports.js', './js/screens/logs.js', './js/screens/more.js', './js/screens/pending.js', './js/screens/stats.js', './js/screens/transactions.js',
   './icons/piggy.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
 ];
 

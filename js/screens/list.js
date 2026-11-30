@@ -50,7 +50,9 @@ const screen = {
       // Λογαριασμός λογιστηρίου (ρύθμιση στη βάση, όχι στον κώδικα): σύγκριση με το Excel
       isAcc && acc.auto_import && acc.sheet_tab
         ? h('button', { class: 'compare-link', onClick: () => go(`compare/${id}`) }, 'Σύγκριση με λογιστήριο ›') : null,
-      totals, chart.el, body);
+      totals, chart.el, body,
+      // + → φωνή, με αυτόν τον λογαριασμό/κατηγορία ως πρόταση όταν δεν ειπωθεί άλλος
+      h('button', { class: 'fab', 'aria-label': 'Νέα κίνηση', html: ICON.plus, onClick: () => go(`voice/${isAcc ? 'acc' : 'cat'}/${id}`) }));
 
     const p = current();
     chart.show(p);

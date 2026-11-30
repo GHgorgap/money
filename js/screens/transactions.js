@@ -39,7 +39,7 @@ export default {
           h('button', { class: 'icon-btn ghost', 'aria-label': 'Επόμενο', html: ICON.right, onClick: () => shift(1) })),
         h('span', { class: 'icon-btn ghost', 'aria-hidden': 'true' })),
       tabs, totals, outboxBanner(), importBanner(), body,
-      h('button', { class: 'fab', 'aria-label': 'Νέα κίνηση', html: ICON.plus, onClick: () => go('entry') }));
+      h('button', { class: 'fab', 'aria-label': 'Νέα κίνηση', html: ICON.plus, onClick: () => go('voice') }));   // + → φωνή (η χειροκίνητη φόρμα από «Χειροκίνητα»)
 
     async function load() {
       title.textContent = view === 'monthly' ? String(state.y) : `${MONTHS[state.m]} ${state.y}`;

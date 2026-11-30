@@ -275,6 +275,10 @@ async function fn(name, body) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
+/** Φωνή/κείμενο → προτεινόμενες κινήσεις (Edge Function money-voice· δεν αποθηκεύει) */
+export const voiceApi = {
+  async parse(text, ctx = {}) { return fn('money-voice', { text, account_id: ctx.account_id || null, category_id: ctx.category_id || null }); },
+};
 /** Σύγκριση υπολοίπων λογαριασμού με το Excel του λογιστηρίου για [from, to) ('YYYY-MM-DD') */
 export const compareApi = {
   async account(accountId, from, to) { return fn('money-sheet', { action: 'compare', account_id: accountId, from, to }); },

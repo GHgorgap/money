@@ -413,3 +413,28 @@ details.picker > .check.sub { padding-left: 34px; font-size: 14px; color: var(--
 
 /* Χωρίς ζουμ από διπλό πάτημα (π.χ. ίδιο ψηφίο δύο φορές στο PIN) */
 button, a, .pin-key, .menu-item, .row { touch-action: manipulation; }
+
+/* ---- Φωνητική καταχώρηση ---- */
+.pad { padding: 12px 16px 24px; }
+.voice-listen { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.mic-btn { align-self: center; width: 96px; height: 96px; border-radius: 50%; border: 0; margin-top: 8px;
+           background: var(--card); color: var(--accent); display: grid; place-items: center; touch-action: manipulation; }
+.mic-btn svg { width: 40px; height: 40px; }
+.mic-btn.on { background: var(--accent); color: #fff; animation: mic-pulse 1.4s ease-in-out infinite; }
+@keyframes mic-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,107,92,.45); } 50% { box-shadow: 0 0 0 16px rgba(255,107,92,0); } }
+@media (prefers-reduced-motion: reduce) { .mic-btn.on { animation: none; } }
+.voice-status { text-align: center; margin: 0; color: var(--muted); min-height: 1.4em; }
+.voice-text { width: 100%; min-height: 120px; padding: 12px; border: 1px solid var(--line); border-radius: 12px;
+              background: var(--bg2); color: var(--text); font: inherit; font-size: 17px; line-height: 1.45; resize: vertical; }
+.voice-list { border-top: 1px solid var(--line); margin-bottom: 8px; }
+.voice-row { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.voice-row.bad { box-shadow: inset 4px 0 0 var(--exp); background: rgba(255,122,107,.08); }
+.voice-main { flex: 1; display: flex; align-items: center; gap: 10px; padding: 12px 8px 12px 12px; border: 0; background: none; color: var(--text); text-align: left; font: inherit; }
+.voice-main .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.voice-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-main .trf { color: var(--muted); }
+.row-sub.miss { color: var(--exp); font-weight: 600; }
+.voice-warn { color: var(--exp); font-size: 14px; margin: 6px 0; }
+.voice-edit select { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font-size: 16px; }
+.voice-edit .field input { font-size: 16px; }
+.voice-edit { max-height: 88vh; overflow-y: auto; }
