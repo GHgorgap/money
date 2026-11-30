@@ -315,3 +315,20 @@ details.picker > .check.sub { padding-left: 34px; font-size: 14px; color: var(--
   .top .month-nav .month-title.long { font-size: 13px; }
   .top .period-select { max-width: 108px; padding-left: 8px; }
 }
+
+/* ---- Στατιστικά: γραμμή προβολής (Όλα / αναφορά) + Έσοδα|Έξοδα ---- */
+.view-row { display: flex; align-items: center; gap: 8px; padding: 0 12px 6px; }
+.view-row .seg { flex: 1; margin: 0; }
+.view-select { flex: 0 1 auto; min-width: 92px; max-width: 46%; height: 36px; padding: 0 28px 0 10px; border-radius: 10px;
+               border: 1px solid var(--line2); color: var(--text); font-size: 14px; font-weight: 600;
+               background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa0ab' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;
+               -webkit-appearance: none; appearance: none; text-overflow: ellipsis; }
+.view-row .view-select:only-child { max-width: 100%; flex: 1; }
+.rep-summary { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 6px; padding: 10px 16px 6px; text-align: center; }
+.rep-summary span { display: block; font-size: 12px; color: var(--muted); }
+.rep-summary b { font-size: 16px; }
+.rep-net { border-left: 1px solid var(--line); }
+.rep-net b { font-size: 18px; }
+.rep-net small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.check.all { font-weight: 600; border-top: 0 !important; }
+.empty.small { padding: 8px 16px; font-size: 13px; }

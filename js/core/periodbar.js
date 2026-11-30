@@ -1,13 +1,12 @@
 // =====================================================================
 // periodbar.js — Κεφαλίδα περιόδου: [πίσω] ‹ τίτλος › [Μήνας ▾]
 // Κοινή για Στατιστικά και κινήσεις κατηγορίας/λογαριασμού, ώστε να συμπεριφέρονται ίδια.
-// Dropdown (όχι κουμπάκια): Εβδομάδα / Μήνας / Έτος / Περίοδος… (+ Αναφορές στα Στατιστικά).
+// Dropdown (όχι κουμπάκια): Εβδομάδα / Μήνας / Έτος / Περίοδος…
 // =====================================================================
 import { h, ICON } from './ui.js';
 import { UNITS, current, shift, changeUnit, label, addDays, iso, parts } from './period.js';
 import { pickDate } from './datepicker.js';
 import { athensParts } from './format.js';
-import { go } from './router.js';
 
 /** Επιλογή «Περίοδος…»: Από και Έως με το ελληνικό ημερολόγιο. null αν ακυρωθεί. */
 export async function askCustomRange() {
@@ -27,21 +26,18 @@ export async function askCustomRange() {
  * @param {object} o
  * @param {Function} o.onChange    καλείται μετά από κάθε αλλαγή περιόδου
  * @param {Function} [o.onBack]    κουμπί «πίσω» αριστερά (αλλιώς κενό)
- * @param {boolean} [o.reports]    επιλογή «Αναφορές» στο dropdown (Στατιστικά)
  */
-export function periodBar({ onChange, onBack = null, reports = false }) {
+export function periodBar({ onChange, onBack = null }) {
   const p = current();
   // μεγάλος τίτλος (εβδομάδα/περίοδος) → σπάει σε δύο γραμμές μετά την παύλα
   const text = label(p);
   const long = text.length > 14;
   const title = h('div', { class: `month-title${long ? ' long' : ''}` }, long ? text.replace(' – ', ' –\n') : text);
   const select = h('select', { class: 'period-select', 'aria-label': 'Περίοδος' },
-    UNITS.map((u) => h('option', { value: u.id, selected: u.id === p.unit }, u.id === 'custom' ? 'Περίοδος…' : u.label)),
-    reports ? h('option', { value: 'reports' }, 'Αναφορές') : null);
+    UNITS.map((u) => h('option', { value: u.id, selected: u.id === p.unit }, u.id === 'custom' ? 'Περίοδος…' : u.label)));
 
   select.addEventListener('change', async () => {
     const v = select.value;
-    if (v === 'reports') { select.value = current().unit; go('reports'); return; }
     if (v === 'custom') {
       const r = await askCustomRange();
       if (!r) { select.value = current().unit; return; }

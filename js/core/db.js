@@ -263,12 +263,25 @@ export const imports = {
 // ---------------------------------------------------------------------
 export const stats = {
   async categoryTotals(from, to, kind, parent = null) {
-    const { data } = await cached(`cat.${from}.${kind}.${parent}`, 'db.stats', () =>
+    const { data } = await cached(`cat.${from}.${to}.${kind}.${parent}`, 'db.stats', () =>
       run('db.stats.categoryTotals', sb.rpc('category_totals', { p_from: from, p_to: to, p_kind: kind, p_parent: parent })));
     return data;
   },
-  /** Σειρά για το γράφημα (unit: week|month|year). Επιστρέφει { data:[{start:'YYYY-MM-DD', value}], offline } */
-  async series({ unit = 'month', end, count = 18, kind = 'expense', categoryIds = null, accountId = null }) {
+  /** Αναφορά: σύνολα ανά κύρια κατηγορία (έσοδα που μετράνε, έξοδα που αφαιρούνται) για [from, to) */
+  async reportTotals(filters, from, to) {
+    const key = `rtot.${from}.${to}.${JSON.stringify(filters)}`;
+    return cached(key, 'db.stats', () => run('db.stats.reportTotals', sb.rpc('report_view_totals', {
+      p_filters: filters, p_from: from, p_to: to })));
+  },
+  /** Σειρά για το γράφημα (unit: week|month|year). Επιστρέφει { data:[{start:'YYYY-MM-DD', value}], offline }
+   *  report: φίλτρα αναφοράς → value = έσοδα − έξοδα της αναφοράς */
+  async series({ unit = 'month', end, count = 18, kind = 'expense', categoryIds = null, accountId = null, report = null }) {
+    if (report) {
+      const key = `rser.${unit}.${end}.${count}.${JSON.stringify(report)}`;
+      const r = await cached(key, 'db.stats', () => run('db.stats.reportSeries', sb.rpc('report_view_series', {
+        p_filters: report, p_unit: unit, p_end: end, p_count: count })));
+      return { ...r, data: r.data.map((d) => ({ start: d.start, value: Number(d.income) - Number(d.expense) })) };
+    }
     const key = `ser.${unit}.${end}.${count}.${kind}.${accountId || (categoryIds || []).join(',') || 'all'}`;
     return cached(key, 'db.stats', () => run('db.stats.series', sb.rpc('period_series', {
       p_unit: unit, p_end: end, p_count: count, p_kind: kind, p_category_ids: categoryIds, p_account_id: accountId })));
@@ -276,8 +289,8 @@ export const stats = {
 };
 
 // ---------------------------------------------------------------------
-// Αναφορές (αποθηκευμένα φίλτρα). Το φίλτρο εκτελείται από τις κοινές
-// money.report_transactions / money.run_report (ίδιες με την Αναζήτηση).
+// Αναφορές = αποθηκευμένες προβολές των Στατιστικών (saved_reports, filters v:2).
+// Υπολογισμός: money.report_view_totals / money.report_view_series.
 // ---------------------------------------------------------------------
 export const reports = {
   async list() {
@@ -298,17 +311,6 @@ export const reports = {
   async remove(id) {
     await run('db.reports.remove', sb.from('saved_reports').delete().eq('id', id));
     logInfo('db.reports', 'Διαγραφή αναφοράς', { id });
-  },
-  /** Σύνολα + ανά κατηγορία (run_report) και οι κινήσεις (report_transactions), μαζί */
-  async run(filters) {
-    const key = `rep.${JSON.stringify(filters)}`;
-    return cached(key, 'db.reports', async () => {
-      const [summary, rows] = await Promise.all([
-        run('db.reports.summary', sb.rpc('run_report', { p_filters: filters })),
-        run('db.reports.rows', sb.rpc('report_transactions', { p_filters: filters }).select(TXN_COLS).limit(2000)),
-      ]);
-      return { summary, rows };
-    });
   },
 };
 
