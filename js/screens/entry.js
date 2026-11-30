@@ -10,7 +10,7 @@ import { txns } from '../core/db.js';
 import { state, loadRefs, refreshRefs, isImportAccount, accountById, categoryById, mainCategories, subCategories, visibleAccounts } from '../core/store.js';
 import { money, plain, dmyLong, parseAmount } from '../core/format.js';
 import { pickDateTime } from '../core/datepicker.js';
-import { go, back } from '../core/router.js';
+import { go, back, leave } from '../core/router.js';
 import { logInfo } from '../core/log.js';
 import { deleteWithUndo } from '../core/actions.js';
 
@@ -165,12 +165,12 @@ export default {
       if (r === undefined) return;                       // σφάλμα: μένουμε στη φόρμα
       logInfo('ui.entry', editId ? 'Αλλαγή' : 'Νέα', { kind: f.kind, amount });
       await refreshRefs().catch(() => {});
-      go('txns');
+      leave();                                           // πίσω στη λίστα από όπου ήρθες (κρατά φίλτρο/περίοδο)
     }
 
     // Ίδια διαγραφή με το swipe: χωρίς ερώτηση, με «Αναίρεση» για 5"
     async function onDelete() {
-      await deleteWithUndo(editId, { after: () => go('txns') });
+      await deleteWithUndo(editId, { after: () => leave() });
     }
   },
 };

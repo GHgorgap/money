@@ -19,6 +19,11 @@ export const isWide = () => wide.matches;
 export function route(name, screen, { detail = false } = {}) { routes.set(name, { screen, detail }); }
 export function go(path) { location.hash = `#/${path}`; }
 export const back = () => history.back();
+// Τελευταία κύρια οθόνη (λίστα) που άνοιξε — π.χ. #/list/acc/<id> — για το «γύρνα από εκεί που ήρθες»
+let lastListHash = null;
+/** Μετά από Αποθήκευση/Διαγραφή: πίσω στη λίστα από την οποία ήρθες (με το φίλτρο της, π.χ. λογαριασμός),
+ *  αλλιώς (άνοιξε απευθείας από σύνδεσμο/ειδοποίηση) στο fallback. */
+export const leave = (fallback = 'txns') => { location.hash = lastListHash || `#/${fallback}`; };
 /** Ξανασχεδιάζει την τρέχουσα οθόνη (π.χ. μετά από αλλαγή μήνα ή κλείσιμο αναζήτησης) */
 export const refresh = () => renderFn?.();
 
@@ -46,6 +51,7 @@ export function start(mainEl, sideEl, fallback) {
     const [raw, ...params] = location.hash.replace(/^#\/?/, '').split('/');
     const name = routes.has(raw) ? raw : fallbackName;
     const entry = routes.get(name);
+    if (!entry.detail) lastListHash = location.hash || `#/${name}`;
     document.body.classList.toggle('wide', isWide());
 
     if (isWide() && entry.detail) {
