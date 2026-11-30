@@ -160,22 +160,31 @@ function renderMonthly(body, totals, months) {
 }
 
 /** Banner «Μπήκαν Ν νέες εγγραφές από το λογιστήριο» (φορτώνει ασύγχρονα, δεν καθυστερεί τη λίστα) */
+/** Ειδοποίηση λογιστηρίου στην αρχική.
+ *  Νέες εγγραφές / εκκρεμότητες → «Δες ›» στις Εκκρεμότητες.
+ *  Διαφορά υπολοίπου → κάθε γραμμή ανοίγει τη «Σύγκριση με λογιστήριο» του λογαριασμού (εκεί φαίνεται η ημέρα). */
 function importBanner() {
-  const el = h('a', { class: 'import-banner', href: '#/pending', hidden: true });
+  const el = h('div', { class: 'import-banner', hidden: true });
   imports.status().then((st) => {
     // προειδοποιήσεις του τελευταίου νυχτερινού ελέγχου (μόνο αν έγινε τις τελευταίες 36 ώρες)
     const last = st?.last_sync && Date.now() - Date.parse(st.last_sync.ran_at) < 36 * 3600e3 ? st.last_sync.result : null;
+    const accByName = (n) => state.refs?.accounts.find((a) => a.name === n);
     const warns = [
-      ...(last?.balance_mismatches || []).map((b) => `⚠ Διαφορά υπολοίπου: ${b.account} (${money(b.drift)})`),
-      last?.stale ? `⚠ Καμία νέα κίνηση από το λογιστήριο εδώ και ${last.stale_days} ημέρες` : null,
+      ...(last?.balance_mismatches || []).map((b) => {
+        const acc = accByName(b.account);
+        const txt = `⚠ ${b.account}: λογιστήριο ${money(b.bank)} · εφαρμογή ${money(b.app)}`;
+        return acc ? h('a', { class: 'banner-warn', href: `#/compare/${acc.id}` }, txt, h('b', {}, ' Σύγκριση ›')) : h('span', { class: 'banner-warn' }, txt);
+      }),
+      last?.stale ? h('span', { class: 'banner-warn' }, `⚠ Καμία νέα κίνηση από το λογιστήριο εδώ και ${last.stale_days} ημέρες`) : null,
     ].filter(Boolean);
     if (!st || (!st.new_count && !st.pending && !warns.length)) return;
     const parts = [];
     if (st.new_count) parts.push(`Μπήκαν ${st.new_count} νέες εγγραφές από το λογιστήριο`);
     if (st.pending) parts.push(`${st.pending} θέλουν απόφαση`);
     put(el, h('span', { class: 'dot' }),
-      h('span', { class: 'grow' }, parts.join(' · '), warns.map((w) => h('span', { class: 'banner-warn' }, w))),
-      h('b', {}, 'Δες ›'));
+      h('span', { class: 'grow' },
+        parts.length ? h('a', { class: 'banner-main', href: '#/pending' }, parts.join(' · '), h('b', {}, ' Δες ›')) : null,
+        warns));
     el.classList.toggle('has-pending', !!st.pending || warns.length > 0);
     el.hidden = false;
   }).catch(() => {});
