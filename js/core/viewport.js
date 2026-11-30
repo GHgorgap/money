@@ -3,6 +3,7 @@
 // Μόνο ΜΕΤΡΗΣΗ (log). Στο iPhone (εφαρμογή αρχικής οθόνης) το iOS συχνά ανοίγει με ύψος μικρότερο
 // κατά την πάνω μπάρα (894 αντί 956) και το διορθώνει όταν γίνει scroll. ΔΟΚΙΜΑΣΤΗΚΕ και απορρίφθηκε
 // (v0.10.5): προγραμματικό scroll με προσωρινό ύψος → το iOS έκανε ζουμ ×1.5. Μην το ξαναβάλεις.
+// ΛΥΣΗ (v0.10.7): status bar «black» στο index.html (όχι black-translucent) + νέα προσθήκη στην αρχική οθόνη.
 // =====================================================================
 import { logInfo } from './log.js';
 
@@ -18,6 +19,4 @@ function measure() {
 
 export function fitViewport() {
   logInfo('ui.viewport', 'Ύψος εφαρμογής', measure());
-  let last = innerHeight;
-  addEventListener('resize', () => { if (innerHeight !== last) { logInfo('ui.viewport', 'Αλλαγή ύψους', { from: last, to: innerHeight }); last = innerHeight; } });
 }
