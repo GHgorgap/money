@@ -1,9 +1,8 @@
 // =====================================================================
 // viewport.js — Σωστό ύψος εφαρμογής σε όλες τις συσκευές.
-// Ύψος = innerHeight (η περιοχή που πραγματικά ζωγραφίζει ο browser), στη μεταβλητή CSS --app-h.
-// ΣΗΜ. iOS 26+: σε εφαρμογή αρχικής οθόνης με status bar «black-translucent» το innerHeight βγαίνει
-// μικρότερο κατά την πάνω μπάρα και ΔΕΝ μπορεί να ζωγραφιστεί το κάτω κομμάτι (μετρήθηκε: 894 αντί 956).
-// Γι' αυτό το index.html χρησιμοποιεί «black». Το log κρατά τις μετρήσεις για έλεγχο.
+// Μόνο ΜΕΤΡΗΣΗ (log) + «σκούντημα»: στο iPhone (εφαρμογή αρχικής οθόνης) η διάταξη μερικές φορές
+// ξεκινά με κενό κάτω και διορθώνεται μόλις γίνει scroll. Μετά το άνοιγμα/επιστροφή κάνουμε ένα
+// αθόρατο scroll 1px και πίσω, ώστε το iOS να ξαναϋπολογίσει την οθόνη. Δεν αλλάζει κανένα ύψος.
 // =====================================================================
 import { logInfo } from './log.js';
 
@@ -14,12 +13,13 @@ function measure() {
   // iOS: screen.width/height δεν αλλάζουν με την περιστροφή → διαλέγουμε τη σωστή πλευρά
   const screenH = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
   const h = innerHeight;
-  document.documentElement.style.setProperty('--app-h', `${h}px`);
   return { h, innerHeight, screenH, standalone: standalone() };
 }
 
+const nudge = () => { scrollTo(0, 1); requestAnimationFrame(() => scrollTo(0, 0)); };
+
 export function fitViewport() {
   logInfo('ui.viewport', 'Ύψος εφαρμογής', measure());
-  addEventListener('resize', measure);
-  addEventListener('orientationchange', () => setTimeout(measure, 300));
+  addEventListener('load', () => setTimeout(nudge, 50));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(nudge, 50); });
 }

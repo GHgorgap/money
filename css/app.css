@@ -366,16 +366,6 @@ details.picker > .check.sub { padding-left: 34px; font-size: 14px; color: var(--
 .lock-icon svg { width: 44px; height: 44px; color: var(--accent); }
 .lock-msg { min-height: 18px; margin: 0; color: var(--exp); font-size: 14px; }
 
-/* Ολόκληρη η σελίδα σταθερή: στο iPhone (εφαρμογή αρχικής οθόνης) δεν «φεύγει» προς τα πάνω
-   αφήνοντας κενό κάτω από το μενού — κυλάει μόνο η λίστα.
-   Το ύψος παίρνεται από το σταθερό body (όλη η οθόνη), ΟΧΙ από 100dvh: στην εφαρμογή αρχικής οθόνης
-   του iOS το 100dvh βγαίνει μικρότερο από την οθόνη και αφήνει κενό κάτω. */
-html, body { overflow: hidden; }
-body { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100%); }
-#app { height: var(--app-h, 100%); }
-/* Κάτω από το μενού μόνο όσο χρειάζεται η γραμμή «home» του iPhone (όχι ολόκληρο το περιθώριο) */
-.tabbar { padding-bottom: max(4px, calc(env(safe-area-inset-bottom) - 14px)); }
-
 /* Νέα κίνηση: το πεδίο που περιμένει συμπλήρωση */
 .field { position: relative; transition: background .2s; }
 .field.is-next { background: linear-gradient(90deg, rgba(255,107,92,.14), rgba(255,107,92,0) 70%); }
