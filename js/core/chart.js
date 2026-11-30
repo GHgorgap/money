@@ -16,7 +16,7 @@ import { logWarn } from './log.js';
 const HIDDEN_KEY = 'money.chart.hidden';
 const H = 132, TOP = 26, BOTTOM = 34;          // ύψος, χώρος για ετικέτες τιμών / μηνών
 const NS = 'http://www.w3.org/2000/svg';
-const num = new Intl.NumberFormat('el-GR', { maximumFractionDigits: 0 });
+const num = new Intl.NumberFormat('el-GR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });   // διάγραμμα: δύο δεκαδικά, χωρίς €
 
 const isHidden = () => { try { return localStorage.getItem(HIDDEN_KEY) === '1'; } catch { return false; } };
 const setHidden = (v) => { try { localStorage.setItem(HIDDEN_KEY, v ? '1' : '0'); } catch { /* private mode */ } };
@@ -95,7 +95,7 @@ export function monthChart({ query, onPick, tone = 'exp' }) {
     if (isHidden() || !data.length) { scroller.replaceChildren(); return; }
     const n = data.length;
     const avail = scroller.clientWidth || el.clientWidth || 360;
-    const sp = Math.max(unit === 'year' ? 72 : 54, avail / n);   // απόσταση σημείων (τα έτη έχουν μεγάλα ποσά)
+    const sp = Math.max(unit === 'year' ? 88 : 72, avail / n);   // απόσταση σημείων (τα έτη έχουν μεγάλα ποσά)
     const W = Math.round(sp * n) + 14;                    // +περιθώριο για την ετικέτα του τελευταίου μήνα
     const vals = data.map((d) => d.v);
     const max = Math.max(...vals, 0), min = Math.min(...vals, 0);

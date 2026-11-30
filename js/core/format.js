@@ -1,16 +1,13 @@
 // format.js — Μορφοποίηση ποσών και ημερομηνιών (ελληνικά, ώρα Ελλάδας). Μία πηγή για όλη την εφαρμογή.
 import { CONFIG } from '../config.js';
 
-const nf0 = new Intl.NumberFormat(CONFIG.LOCALE, { maximumFractionDigits: 0 });
 const nf2 = new Intl.NumberFormat(CONFIG.LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Ποσό με σύμβολο ευρώ, ελληνική μορφή: 12355 → «12.355 €», 3.5 → «3,50 €», −1395 → «−1.395 €».
- *  ΟΛΑ τα ποσά της εφαρμογής περνούν από εδώ. Δεκαδικά μόνο όταν υπάρχουν λεπτά.
+ *  ΟΛΑ τα ποσά της εφαρμογής περνούν από εδώ. Πάντα δύο δεκαδικά (επιλογή χρήστη 30/11/2026): 45,00 €.
  *  Το κενό πριν το € είναι αδιάσπαστο (δεν κόβεται σε δύο γραμμές). */
 export function money(n) {
-  const v = Number(n) || 0;
-  const hasCents = Math.round(Math.abs(v) * 100) % 100 !== 0;
-  return `${(hasCents ? nf2 : nf0).format(v)}\u00A0€`;
+  return `${nf2.format(Number(n) || 0)}\u00A0€`;
 }
 
 export const MONTHS = ['Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος',
