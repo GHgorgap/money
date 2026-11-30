@@ -7,14 +7,14 @@
 // Πάνω: γράφημα (σύνολο κατηγορίας ή υπόλοιπο λογαριασμού στο τέλος κάθε διαστήματος).
 // =====================================================================
 import { h, put, ICON } from '../core/ui.js';
-import { txns } from '../core/db.js';
+import { txns, stats } from '../core/db.js';
 import { loadRefs, categoryById, accountById, subCategories, balanceOf } from '../core/store.js';
 import { money, plain } from '../core/format.js';
 import { back, refresh } from '../core/router.js';
 import { daySections, signedSums, sums, totalsBar } from './transactions.js';
 import { logInfo } from '../core/log.js';
 import { monthChart } from '../core/chart.js';
-import { current, isoRange, setPeriod } from '../core/period.js';
+import { current, isoRange, setPeriod, addDays, dmyDay, todayIso } from '../core/period.js';
 import { periodBar } from '../core/periodbar.js';
 
 const screen = {
@@ -36,6 +36,7 @@ const screen = {
     const parent = cat?.parent_id ? categoryById(cat.parent_id) : null;
     const name = isAcc ? acc.name : parent ? `${plain(parent.name)} / ${plain(cat.name)}` : `${plain(cat.name)}${only ? ' (γενικά)' : ''}`;
     const totals = h('div', { class: 'totals' });
+    const balLine = h('span', { class: 'muted small' });
     const body = h('div', { class: 'scroll' }, h('p', { class: 'empty' }, 'Φόρτωση…'));
     const chart = monthChart({
       query: isAcc ? { accountId: id } : { kind: cat.kind, categoryIds: [...catIds] },
@@ -45,8 +46,7 @@ const screen = {
 
     put(root,
       periodBar({ onChange: refresh, onBack: back }),
-      h('div', { class: 'list-title' }, h('b', {}, name),
-        isAcc ? h('span', { class: 'muted small' }, `Υπόλοιπο σήμερα ${money(balanceOf(id))}`) : null),
+      h('div', { class: 'list-title' }, h('b', {}, name), balLine),
       totals, chart.el, body);
 
     const p = current();
@@ -55,6 +55,13 @@ const screen = {
       const [from, to] = isoRange(p);
       const { data, offline } = await txns.range(from, to);
       const list = data.filter(belongs);
+      // Λογαριασμός: υπόλοιπο στο τέλος της περιόδου (ή σήμερα, αν η περίοδος συνεχίζεται) + ανά ημέρα
+      let endBal = null;
+      if (isAcc) {
+        const lastDay = addDays(p.end, -1) < todayIso() ? addDays(p.end, -1) : todayIso();
+        endBal = Number((await stats.balanceAt(id, to).catch(() => ({ data: balanceOf(id) }))).data);
+        balLine.textContent = `Υπόλοιπο στις ${dmyDay(lastDay)}: ${money(endBal)}`;
+      }
       if (isAcc) {
         const s = signedSums(list, signFor);
         put(totals,
@@ -66,7 +73,7 @@ const screen = {
       }
       put(body,
         offline ? h('p', { class: 'offline-note', html: `${ICON.cloudOff} Χωρίς σύνδεση — τελευταία αποθηκευμένα` }) : null,
-        list.length ? daySections(list, signFor) : h('p', { class: 'empty' }, 'Καμία κίνηση σε αυτή την περίοδο'));
+        list.length ? daySections(list, signFor, endBal) : h('p', { class: 'empty' }, 'Καμία κίνηση σε αυτή την περίοδο'));
       logInfo('ui.list', 'Λίστα', { type, id, period: p, n: list.length });
     } catch (e) {
       put(body, h('p', { class: 'empty' }, e.message));

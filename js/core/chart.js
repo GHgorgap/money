@@ -74,13 +74,14 @@ export function monthChart({ query, onPick, tone = 'exp' }) {
       data = []; fetched = null;
     }
     unit = spec.unit;
-    title.textContent = { week: 'Ανά εβδομάδα', month: 'Ανά μήνα', year: 'Ανά έτος' }[unit];
+    title.textContent = { day: 'Ανά ημέρα', week: 'Ανά εβδομάδα', month: 'Ανά μήνα', year: 'Ανά έτος' }[unit];
   }
 
   /** Ετικέτα διαστήματος κάτω από το σημείο (+ έτος όπου αλλάζει) */
   function labels(d, i) {
     const s = parts(d.start);
     if (unit === 'year') return [String(s.y), null];
+    if (unit === 'day') return [`${String(s.d).padStart(2, '0')}/${String(s.m + 1).padStart(2, '0')}`, i === 0 || (s.m === 0 && s.d === 1) ? String(s.y) : null];
     if (unit === 'week') return [`${String(s.d).padStart(2, '0')}/${String(s.m + 1).padStart(2, '0')}`, i === 0 || (s.m === 0 && s.d <= 7) ? String(s.y) : null];
     return [MONTHS_SHORT[s.m], i === 0 || s.m === 0 ? String(s.y) : null];
   }

@@ -297,6 +297,10 @@ export const stats = {
       run('db.stats.categoryTotals', sb.rpc('category_totals', { p_from: from, p_to: to, p_kind: kind, p_parent: parent })));
     return data;
   },
+  /** Υπόλοιπο λογαριασμού ΠΡΙΝ από τη στιγμή at (ISO) — για «υπόλοιπο στο τέλος της ημέρας» */
+  async balanceAt(accountId, at) {
+    return cached(`bal.${accountId}.${at}`, 'db.stats', () => run('db.stats.balanceAt', sb.rpc('account_balance_at', { p_account_id: accountId, p_at: at })));
+  },
   /** Αναφορά: σύνολα ανά κύρια κατηγορία (έσοδα που μετράνε, έξοδα που αφαιρούνται) για [from, to) */
   async reportTotals(filters, from, to) {
     const key = `rtot.${from}.${to}.${JSON.stringify(filters)}`;

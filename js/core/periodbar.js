@@ -4,7 +4,7 @@
 // Dropdown (όχι κουμπάκια): Εβδομάδα / Μήνας / Έτος / Περίοδος…
 // =====================================================================
 import { h, ICON } from './ui.js';
-import { UNITS, current, shift, changeUnit, label, addDays, iso, parts } from './period.js';
+import { UNITS, current, shift, changeUnit, label, addDays, iso, parts, setPeriod, periodOf } from './period.js';
 import { pickDate } from './datepicker.js';
 import { athensParts } from './format.js';
 
@@ -54,7 +54,14 @@ export function periodBar({ onChange, onBack = null }) {
       h('button', { class: 'icon-btn ghost', 'aria-label': 'Προηγούμενη', html: ICON.left, onClick: () => { shift(-1); onChange(); } }),
       // πάτημα στον τίτλο σε Περίοδο: αλλαγή ημερομηνιών
       h('button', { class: 'month-title-btn', onClick: async () => {
-        if (current().unit !== 'custom') return;
+        const u = current().unit;
+        if (u === 'day') {                                   // Ημέρα: διάλεξε ημερομηνία
+          const p = parts(current().start);
+          const r = await pickDate(new Date(Date.UTC(p.y, p.m, p.d, 10)).toISOString(), 'Ημέρα');
+          if (r) { const a = athensParts(r); setPeriod(periodOf('day', iso(a.y, a.m, a.d))); onChange(); }
+          return;
+        }
+        if (u !== 'custom') return;
         const r = await askCustomRange(); if (r) { changeUnit('custom', r); onChange(); }
       } }, title),
       h('button', { class: 'icon-btn ghost', 'aria-label': 'Επόμενη', html: ICON.right, onClick: () => { shift(1); onChange(); } })),

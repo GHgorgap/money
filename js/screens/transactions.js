@@ -82,21 +82,29 @@ function renderDaily(body, totals, list, offline) {
 }
 
 /** Κινήσεις ομαδοποιημένες ανά ημέρα (κοινό για Κινήσεις, κατηγορία, λογαριασμό).
- *  signFor(t) → 'inc' | 'exp' για τα σύνολα ημέρας (π.χ. μεταφορές ενός λογαριασμού). */
-export function daySections(list, signFor = null) {
+ *  signFor(t) → 'inc' | 'exp' για τα σύνολα ημέρας (π.χ. μεταφορές ενός λογαριασμού).
+ *  endBalance: υπόλοιπο λογαριασμού στο τέλος της πιο πρόσφατης ημέρας της λίστας → σε κάθε ημέρα
+ *  φαίνεται το υπόλοιπο στο τέλος της (υπολογίζεται προς τα πίσω από τις κινήσεις). */
+export function daySections(list, signFor = null, endBalance = null) {
   const days = new Map();
+  const multiMonth = new Set(list.map((t) => { const p = athensParts(t.occurred_at); return p.y * 12 + p.m; })).size > 1;
   for (const t of list) {
     const p = athensParts(t.occurred_at);
-    const k = p.d;
+    const k = `${p.y}-${p.m}-${p.d}`;
     if (!days.has(k)) days.set(k, { p, items: [] });
     days.get(k).items.push(t);
   }
+  let running = endBalance;                               // η λίστα είναι νεότερες → παλαιότερες
   return [...days.values()].map(({ p, items }) => {
       const s = signFor ? signedSums(items, signFor) : sums(items);
+      const dayEnd = running;
+      if (running !== null) running -= s.net;
       return h('section', { class: 'day' },
         h('div', { class: 'day-head' },
           h('span', { class: 'day-num' }, p.d),
           h('span', { class: `wd ${p.wd === 6 ? 'sat' : p.wd === 0 ? 'sun' : ''}` }, WEEKDAYS[p.wd]),
+          multiMonth ? h('span', { class: 'day-my' }, `${String(p.m + 1).padStart(2, '0')}/${p.y}`) : null,
+          dayEnd !== null ? h('span', { class: 'day-bal', title: 'Υπόλοιπο στο τέλος της ημέρας' }, `υπόλ. ${money(dayEnd)}`) : null,
           h('span', { class: 'grow' }),
           s.inc ? h('span', { class: 'inc' }, money(s.inc)) : null,
           s.exp ? h('span', { class: 'exp' }, money(s.exp)) : null),
