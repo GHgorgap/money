@@ -162,19 +162,14 @@ function renderMonthly(body, totals, months) {
 /** Banner «Μπήκαν Ν νέες εγγραφές από το λογιστήριο» (φορτώνει ασύγχρονα, δεν καθυστερεί τη λίστα) */
 /** Ειδοποίηση λογιστηρίου στην αρχική.
  *  Νέες εγγραφές / εκκρεμότητες → «Δες ›» στις Εκκρεμότητες.
- *  Διαφορά υπολοίπου → κάθε γραμμή ανοίγει τη «Σύγκριση με λογιστήριο» του λογαριασμού (εκεί φαίνεται η ημέρα). */
+ *  Διαφορές υπολοίπου: όχι εδώ (μόνο push + «Σύγκριση με λογιστήριο» στον λογαριασμό). */
 function importBanner() {
   const el = h('div', { class: 'import-banner', hidden: true });
   imports.status().then((st) => {
     // προειδοποιήσεις του τελευταίου νυχτερινού ελέγχου (μόνο αν έγινε τις τελευταίες 36 ώρες)
     const last = st?.last_sync && Date.now() - Date.parse(st.last_sync.ran_at) < 36 * 3600e3 ? st.last_sync.result : null;
-    const accByName = (n) => state.refs?.accounts.find((a) => a.name === n);
+    // Οι διαφορές υπολοίπου ΔΕΝ εμφανίζονται εδώ (επιλογή χρήστη 30/11/2026): μόνο στο push και στη «Σύγκριση με λογιστήριο»
     const warns = [
-      ...(last?.balance_mismatches || []).map((b) => {
-        const acc = accByName(b.account);
-        const txt = `⚠ ${b.account}: λογιστήριο ${money(b.bank)} · εφαρμογή ${money(b.app)}`;
-        return acc ? h('a', { class: 'banner-warn', href: `#/compare/${acc.id}` }, txt, h('b', {}, ' Σύγκριση ›')) : h('span', { class: 'banner-warn' }, txt);
-      }),
       last?.stale ? h('span', { class: 'banner-warn' }, `⚠ Καμία νέα κίνηση από το λογιστήριο εδώ και ${last.stale_days} ημέρες`) : null,
     ].filter(Boolean);
     if (!st || (!st.new_count && !st.pending && !warns.length)) return;
