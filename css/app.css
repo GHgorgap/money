@@ -402,3 +402,11 @@ body { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100%); }
 .pin-input { width: 100%; max-width: 220px; margin: 4px auto; display: block; padding: 12px; border: 1px solid var(--line); border-radius: 12px;
              background: var(--bg2); color: var(--text); font-size: 26px; letter-spacing: 10px; text-align: center; }
 .pin-box[hidden] { display: none; }
+
+/* Περισσότερα: κάθε ομάδα ρυθμίσεων με δικό της τίτλο και απόσταση */
+.section-head { margin-top: 18px; padding: 9px 16px; font-size: 13px; font-weight: 700; letter-spacing: .04em;
+                text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.scroll > .section-head:first-child, .scroll > div:first-child > .section-head:first-child { margin-top: 4px; }
+.section-status { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.section-status.on { color: var(--ok); }
+.section-note { margin: 0; padding: 8px 16px 4px; font-size: 13px; color: var(--muted); }

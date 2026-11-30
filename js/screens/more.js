@@ -21,23 +21,29 @@ export default {
       h('div', { class: 'scroll' },
         lockBlock(),
         notifyBlock(),
+        section('Εργαλεία'),
         h('div', { class: 'menu' },
           menuItem('Μεταφορά από Money Manager', 'Excel export → όλο το ιστορικό', () => go('import')),
           menuItem('Logs', 'Σφάλματα και ενέργειες της εφαρμογής', () => go('logs')),
           pending ? menuItem(`Αποστολή εκκρεμών (${pending})`, 'Κινήσεις που έγιναν χωρίς internet', async () => {
             await guard(() => outbox.flush(), 'Στάλθηκαν'); refresh(); }) : null),
 
-        h('div', { class: 'group-head' }, h('span', {}, 'Κατηγορίες — εμφάνιση / απόκρυψη')),
+        section('Κατηγορίες — εμφάνιση / απόκρυψη'),
         h('div', { class: 'seg' },
           h('button', { class: catKind === 'expense' ? 'on' : '', onClick: () => { catKind = 'expense'; refresh(); } }, 'Έξοδα'),
           h('button', { class: catKind === 'income' ? 'on' : '', onClick: () => { catKind = 'income'; refresh(); } }, 'Έσοδα')),
         mainCategories(catKind, true).flatMap((c) => [catRow(c, false), ...subCategories(c.id, true).map((s) => catRow(s, true))]),
 
+        section('Λογαριασμός'),
         h('div', { class: 'menu' },
           menuItem('Αποσύνδεση', null, async () => { await auth.signOut(); location.reload(); })),
         null));
   },
 };
+
+/** Τίτλος ενότητας (ξεχωρίζει τις ομάδες ρυθμίσεων) */
+const section = (title, status = null, on = false) => h('div', { class: 'group-head section-head' },
+  h('span', {}, title), status ? h('span', { class: `section-status ${on ? 'on' : ''}` }, status) : null);
 
 function menuItem(title, sub, onClick) {
   return h('button', { class: 'menu-item', onClick },
@@ -54,20 +60,19 @@ function catRow(c, isSub) {
 
 /** Ειδοποιήσεις (push) σε αυτή τη συσκευή: κατάσταση + ενεργοποίηση/δοκιμή/απενεργοποίηση */
 function notifyBlock() {
-  const box = h('div', { class: 'menu notify' }, h('p', { class: 'muted small pad' }, 'Ειδοποιήσεις…'));
+  const box = h('div', { class: 'notify' }, section('Ειδοποιήσεις'), h('p', { class: 'section-note' }, 'Έλεγχος…'));
   const paint = async () => {
     const st = await pushState().catch(() => 'unsupported');
     const text = {
-      on: 'Ενεργές σε αυτή τη συσκευή. Έρχονται μετά τον νυχτερινό έλεγχο του λογιστηρίου (23:00).',
+      on: 'Σε αυτή τη συσκευή. Έρχονται μετά τον νυχτερινό έλεγχο του λογιστηρίου (23:00).',
       off: 'Ανενεργές σε αυτή τη συσκευή.',
       denied: 'Τις έχεις απαγορεύσει. Άλλαξέ το από τις Ρυθμίσεις της συσκευής → Ειδοποιήσεις.',
       'needs-home-screen': 'Στο iPhone/iPad πρώτα: Safari → Κοινοποίηση → «Προσθήκη στην οθόνη Αφετηρίας», και άνοιξε την εφαρμογή από εκεί.',
       unsupported: 'Αυτός ο browser δεν υποστηρίζει ειδοποιήσεις.',
     }[st];
     put(box,
-      h('div', { class: 'menu-item static' },
-        h('span', { class: 'grow' }, h('b', {}, 'Ειδοποιήσεις'), h('span', { class: 'row-sub' }, text)),
-        st === 'on' ? h('span', { class: 'ok-dot', 'aria-label': 'ενεργές' }) : null),
+      section('Ειδοποιήσεις', st === 'on' ? 'Ενεργές' : 'Ανενεργές', st === 'on'),
+      h('p', { class: 'section-note' }, text),
       st === 'off' ? menuItem('Ενεργοποίηση σε αυτή τη συσκευή', null, async () => {
         await guard(() => enablePush(), 'Ενεργοποιήθηκαν'); paint(); }) : null,
       st === 'on' ? menuItem('Δοκιμαστική ειδοποίηση', null, async () => {
@@ -82,17 +87,15 @@ function notifyBlock() {
 
 /** Κλείδωμα με Face ID / Touch ID σε αυτή τη συσκευή */
 function lockBlock() {
-  const box = h('div', { class: 'menu' });
+  const box = h('div', {}, section('Κλείδωμα'));
   const paint = async () => {
     const ok = await lockSupported();
     const on = faceEnabled(), pin = pinEnabled();
     put(box,
-      h('div', { class: 'menu-item static' },
-        h('span', { class: 'grow' }, h('b', {}, 'Κλείδωμα (Face ID / PIN)'),
-          h('span', { class: 'row-sub' }, [
-            !ok ? 'Face ID: δεν υποστηρίζεται εδώ' : on ? 'Face ID: ενεργό' : 'Face ID: ανενεργό',
-            pin ? 'PIN: ενεργό' : 'PIN: ανενεργό'].join(' · '))),
-        on || pin ? h('span', { class: 'ok-dot', 'aria-label': 'ενεργό' }) : null),
+      section('Κλείδωμα', on || pin ? 'Ενεργό' : 'Ανενεργό', on || pin),
+      h('p', { class: 'section-note' }, [
+        !ok ? 'Face ID: δεν υποστηρίζεται εδώ' : on ? 'Face ID: ενεργό' : 'Face ID: ανενεργό',
+        pin ? 'PIN: ενεργό' : 'PIN: ανενεργό'].join(' · ')),
       ok && !on ? menuItem('Ενεργοποίηση Face ID σε αυτή τη συσκευή', null, async () => {
         const s = await auth.session();
         await guard(() => enableLock(s?.user?.email), 'Ενεργοποιήθηκε'); paint(); }) : null,

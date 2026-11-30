@@ -5,7 +5,7 @@ import { CONFIG } from './config.js';
 import { h, put, ICON, toast } from './core/ui.js';
 import { auth, outbox } from './core/db.js';
 import { route, start, go } from './core/router.js';
-import { logInfo, logError } from './core/log.js';
+import { logInfo, logError, logWarn } from './core/log.js';
 import { lockNow, watchBackground } from './core/lock.js';
 import { fitViewport } from './core/viewport.js';
 fitViewport();
@@ -34,13 +34,16 @@ async function boot() {
   // Πύλη μελών: ελέγχεται μόνο με σύνδεση (offline εμπιστευόμαστε την αποθηκευμένη συνεδρία)
   if (navigator.onLine) {
     try {
-      if (!(await auth.isMember())) {
+      // Στο άνοιγμα από την αρχική οθόνη το δίκτυο του iPhone συχνά δεν είναι έτοιμο το πρώτο κλάσμα
+      // του δευτερολέπτου («Load failed») → μία επανάληψη πριν το θεωρήσουμε σφάλμα.
+      const member = await auth.isMember().catch(() => new Promise((r) => setTimeout(r, 1200)).then(() => auth.isMember()));
+      if (!member) {
         put(app, h('div', { class: 'login' }, h('h1', {}, 'Χωρίς πρόσβαση'),
           h('p', {}, 'Ο λογαριασμός σου δεν έχει πρόσβαση στην εφαρμογή οικονομικών.'),
           h('button', { class: 'btn', onClick: async () => { await auth.signOut(); location.reload(); } }, 'Αποσύνδεση')));
         return;
       }
-    } catch (e) { logError('boot.member', e); }
+    } catch (e) { logWarn('boot.member', 'Έλεγχος μέλους απέτυχε (συνεχίζουμε με την αποθηκευμένη σύνδεση)', { error: e.message }); }
   }
 
   const view = h('main', { class: 'view' });
