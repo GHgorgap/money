@@ -54,11 +54,13 @@ export default {
     const toBtn = h('button', { class: 'field-val', onClick: () => openPicker('to') });
     const catBtn = h('button', { class: 'field-val', onClick: () => openPicker('category') });
     const amountIn = h('input', { type: 'text', inputmode: 'decimal', placeholder: '0', value: f.amount, 'aria-label': 'Ποσό',
-      onInput: () => { f.amount = amountIn.value; } });
+      onInput: () => { f.amount = amountIn.value; markNext(); } });
     const noteIn = h('input', { type: 'text', placeholder: 'Σημείωση', value: f.note, 'aria-label': 'Σημείωση', autocomplete: 'off',
       onInput: () => { f.note = noteIn.value; } });
     const toRow = field('Προς', toBtn);
     const catRow = field('Κατηγορία', catBtn);
+    const accRow = field('Λογαριασμός', accBtn);
+    const amountRow = field('Ποσό', amountIn, h('span', { class: 'unit', 'aria-hidden': 'true' }, '€'));
     const grid = h('div', { class: 'picker' });
 
     const save = h('button', { class: 'btn btn-primary grow', onClick: onSave }, 'Αποθήκευση');
@@ -75,8 +77,7 @@ export default {
         h('b', {}, money(Math.abs(origin.signed_amount)))) : null,
       h('div', { class: 'fields' },
         field('Ημερομηνία', dateIn),
-        field('Λογαριασμός', accBtn), toRow, catRow,
-        field('Ποσό', amountIn, h('span', { class: 'unit', 'aria-hidden': 'true' }, '€')),
+        accRow, toRow, catRow, amountRow,
         field('Σημείωση', noteIn)),
       h('div', { class: 'actions' },
         editId ? h('button', { class: 'btn btn-danger', 'aria-label': 'Διαγραφή', html: ICON.trash, onClick: onDelete }) : null,
@@ -98,6 +99,19 @@ export default {
       toRow.hidden = f.kind !== 'transfer';
       catRow.hidden = f.kind === 'transfer';
       paintPicker();
+      markNext();
+    }
+
+    /** Τονίζει το πεδίο που περιμένει συμπλήρωση: όποιο έχει ανοιχτή επιλογή, αλλιώς το πρώτο κενό
+     *  (Λογαριασμός → Προς/Κατηγορία → Ποσό). Μόνο εμφάνιση· δεν αλλάζει τίποτα στη ροή. */
+    function markNext() {
+      const missing = !f.account_id ? accRow
+        : f.kind === 'transfer' && !f.to_account_id ? toRow
+        : f.kind !== 'transfer' && !f.category_id ? catRow
+        : !(parseAmount(amountIn.value) > 0) ? amountRow : null;
+      const open = { account: accRow, to: toRow, category: catRow }[picker];
+      const next = open || missing;
+      for (const r of [accRow, toRow, catRow, amountRow]) r.classList.toggle('is-next', r === next);
     }
 
     function setKind(k) {
@@ -109,7 +123,7 @@ export default {
       paint();
     }
 
-    function openPicker(which) { picker = which; pickParent = null; paintPicker(); }
+    function openPicker(which) { picker = which; pickParent = null; paintPicker(); markNext(); }
 
     function paintPicker() {
       if (!picker) { put(grid, ); return; }
@@ -136,7 +150,7 @@ export default {
           pickParent ? h('button', { class: 'icon-btn ghost', 'aria-label': 'Πίσω στις κατηγορίες', html: ICON.left, onClick: () => { pickParent = null; paintPicker(); } }) : null,
           h('b', { class: 'grow' }, title),
           h('button', { class: `chip ${showHidden ? 'on' : ''}`, onClick: () => { showHidden = !showHidden; paintPicker(); } }, 'Κρυφές'),
-          h('button', { class: 'icon-btn ghost', 'aria-label': 'Κλείσιμο', html: ICON.close, onClick: () => { picker = null; paintPicker(); } })),
+          h('button', { class: 'icon-btn ghost', 'aria-label': 'Κλείσιμο', html: ICON.close, onClick: () => { picker = null; paintPicker(); markNext(); } })),
         h('div', { class: 'grid3' }, items.map((it) =>
           h('button', { class: `cell ${it.hidden ? 'is-hidden' : ''}`, onClick: it.pick }, it.label))));
     }

@@ -91,7 +91,7 @@ export const refs = {
     return cached('refs', 'db.refs', async () => {
       const [groups, accounts, categories, balances] = await Promise.all([
         run('db.refs.groups', sb.from('account_groups').select('id,name,sort_order').order('sort_order')),
-        run('db.refs.accounts', sb.from('accounts').select('id,name,group_id,sort_order,is_hidden,include_in_totals,auto_import').order('sort_order')),
+        run('db.refs.accounts', sb.from('accounts').select('id,name,group_id,sort_order,is_hidden,include_in_totals,auto_import,sheet_tab').order('sort_order')),
         run('db.refs.categories', sb.from('categories').select('id,kind,name,parent_id,sort_order,is_hidden').order('sort_order')),
         run('db.refs.balances', sb.from('v_account_balances').select('account_id,balance')),
       ]);
@@ -275,6 +275,10 @@ async function fn(name, body) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
+/** Σύγκριση υπολοίπων λογαριασμού με το Excel του λογιστηρίου για [from, to) ('YYYY-MM-DD') */
+export const compareApi = {
+  async account(accountId, from, to) { return fn('money-sheet', { action: 'compare', account_id: accountId, from, to }); },
+};
 export const pushApi = {
   async publicKey() { return (await fn('money-push', { action: 'key' })).publicKey; },
   /** Αποθήκευση συσκευής (ίδιο endpoint → ενημέρωση) */

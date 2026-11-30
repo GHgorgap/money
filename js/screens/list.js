@@ -10,7 +10,7 @@ import { h, put, ICON } from '../core/ui.js';
 import { txns, stats } from '../core/db.js';
 import { loadRefs, categoryById, accountById, subCategories, balanceOf } from '../core/store.js';
 import { money, plain } from '../core/format.js';
-import { back, refresh } from '../core/router.js';
+import { back, refresh, go } from '../core/router.js';
 import { daySections, signedSums, sums, totalsBar } from './transactions.js';
 import { logInfo } from '../core/log.js';
 import { monthChart } from '../core/chart.js';
@@ -47,6 +47,9 @@ const screen = {
     put(root,
       periodBar({ onChange: refresh, onBack: back }),
       h('div', { class: 'list-title' }, h('b', {}, name), balLine),
+      // Λογαριασμός λογιστηρίου (ρύθμιση στη βάση, όχι στον κώδικα): σύγκριση με το Excel
+      isAcc && acc.auto_import && acc.sheet_tab
+        ? h('button', { class: 'compare-link', onClick: () => go(`compare/${id}`) }, 'Σύγκριση με λογιστήριο ›') : null,
       totals, chart.el, body);
 
     const p = current();

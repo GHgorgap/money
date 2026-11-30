@@ -367,6 +367,33 @@ details.picker > .check.sub { padding-left: 34px; font-size: 14px; color: var(--
 .lock-msg { min-height: 18px; margin: 0; color: var(--exp); font-size: 14px; }
 
 /* Ολόκληρη η σελίδα σταθερή: στο iPhone (εφαρμογή αρχικής οθόνης) δεν «φεύγει» προς τα πάνω
-   αφήνοντας κενό κάτω από το μενού — κυλάει μόνο η λίστα. */
+   αφήνοντας κενό κάτω από το μενού — κυλάει μόνο η λίστα.
+   Το ύψος παίρνεται από το σταθερό body (όλη η οθόνη), ΟΧΙ από 100dvh: στην εφαρμογή αρχικής οθόνης
+   του iOS το 100dvh βγαίνει μικρότερο από την οθόνη και αφήνει κενό κάτω. */
 html, body { overflow: hidden; }
 body { position: fixed; inset: 0; }
+#app { height: 100%; }
+/* Κάτω από το μενού μόνο όσο χρειάζεται η γραμμή «home» του iPhone (όχι ολόκληρο το περιθώριο) */
+.tabbar { padding-bottom: max(4px, calc(env(safe-area-inset-bottom) - 14px)); }
+
+/* Νέα κίνηση: το πεδίο που περιμένει συμπλήρωση */
+.field { position: relative; transition: background .2s; }
+.field.is-next { background: linear-gradient(90deg, rgba(255,107,92,.14), rgba(255,107,92,0) 70%); }
+.field.is-next::before { content: ''; position: absolute; left: -12px; top: 6px; bottom: 6px; width: 4px; border-radius: 2px; background: var(--accent); }
+.field.is-next .field-label { color: var(--accent); font-weight: 700; }
+
+/* ---- Σύγκριση με λογιστήριο ---- */
+.compare-link { align-self: flex-start; margin: 0 16px 6px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 14px; }
+.cmp-verdict { margin: 10px 12px; padding: 10px 12px; border-radius: 12px; font-size: 14px; background: var(--card); }
+.cmp-verdict.bad { border-left: 4px solid var(--exp); } .cmp-verdict.good { border-left: 4px solid var(--ok); }
+.cmp-row { display: grid; grid-template-columns: 1.05fr 1fr 1fr 1fr; gap: 6px; align-items: center; width: 100%;
+           padding: 9px 12px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text);
+           font-size: 13.5px; text-align: right; font-variant-numeric: tabular-nums; }
+.cmp-row > span:first-child { text-align: left; }
+.cmp-head { position: sticky; top: 0; z-index: 1; background: var(--bg2); color: var(--muted); font-size: 12px; }
+.cmp-open { color: var(--muted); }
+.cmp-diff small { display: block; font-size: 11px; color: var(--muted); }
+.cmp-row.flag { background: rgba(255,122,107,.12); }
+.cmp-row.flag .cmp-diff small { color: var(--exp); font-weight: 700; }
+.cmp-row.first { box-shadow: inset 4px 0 0 var(--exp); }
+@media (max-width: 380px) { .cmp-row { font-size: 12.5px; padding: 8px 8px; } }
