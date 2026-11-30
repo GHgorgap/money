@@ -120,10 +120,18 @@ export const txns = {
 
   /** Κινήσεις διαστήματος [from, to) (ISO), νεότερες πρώτες· cache για offline */
   async range(from, to, key = `range.${from}.${to}`) {
-    return cached(key, 'db.txns.range', () =>
-      run('db.txns.range', sb.from('transactions').select(TXN_COLS)
-        .is('deleted_at', null).gte('occurred_at', from).lt('occurred_at', to)
-        .order('occurred_at', { ascending: false }).limit(5000)));
+    // Ο server δίνει έως 1000 γραμμές ανά αίτημα (π.χ. ένα έτος έχει ~2000) → σελίδες των 1000
+    return cached(key, 'db.txns.range', async () => {
+      const PAGE = 1000, all = [];
+      for (let off = 0; off < 20000; off += PAGE) {
+        const rows = await run('db.txns.range', sb.from('transactions').select(TXN_COLS)
+          .is('deleted_at', null).gte('occurred_at', from).lt('occurred_at', to)
+          .order('occurred_at', { ascending: false }).order('id').range(off, off + PAGE - 1));
+        all.push(...rows);
+        if (rows.length < PAGE) break;
+      }
+      return all;
+    });
   },
 
   async get(id) {

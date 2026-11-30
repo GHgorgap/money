@@ -93,7 +93,7 @@ export default {
 };
 
 /** Γραμμές κατηγοριών με ποσοστό και μπάρα (κοινό για «Όλα» και αναφορές) */
-function categoryBlock(rows, total, onRow, tone = 'expense') {
+export function categoryBlock(rows, total, onRow, tone = 'expense') {
   const col = (i) => PALETTE[tone][i % PALETTE[tone].length];
   return [
     h('div', { class: 'bar' }, rows.map((r, i) => h('span', { style: { width: `${(100 * r.total) / (total || 1)}%`, background: col(i) } }))),

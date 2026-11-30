@@ -16,6 +16,7 @@ import { logInfo } from '../core/log.js';
 import { monthChart } from '../core/chart.js';
 import { current, isoRange, setPeriod, addDays, dmyDay, todayIso } from '../core/period.js';
 import { periodBar } from '../core/periodbar.js';
+import { categoryBlock } from './stats.js';
 
 const screen = {
   tab: 'stats',
@@ -76,9 +77,25 @@ const screen = {
       } else {
         totalsBar(totals, sums(list));
       }
+      // Κύρια κατηγορία με υποκατηγορίες: ανάλυση ανά υποκατηγορία (όπως στο Money Manager)·
+      // πάτημα → κινήσεις της υποκατηγορίας («γενικά» = κινήσεις απευθείας στην κύρια)
+      const subs = !isAcc && !only ? subCategories(cat.id, true) : [];
+      let content;
+      if (subs.length && list.length) {
+        const by = new Map();
+        for (const t of list) by.set(t.category_id, (by.get(t.category_id) || 0) + Number(t.amount));
+        const rows = [...subs.map((s) => ({ category_id: s.id, name: s.name, total: by.get(s.id) || 0 })),
+                      { category_id: cat.id, name: `${plain(cat.name)} (γενικά)`, total: by.get(cat.id) || 0, only: true }]
+          .filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
+        const total = rows.reduce((s, r) => s + r.total, 0);
+        content = h('div', { class: 'sub-breakdown' },
+          categoryBlock(rows, total, (r) => go(`list/cat/${r.category_id}${r.only ? '/only' : ''}`), cat.kind));
+      } else {
+        content = list.length ? daySections(list, signFor, endBal) : h('p', { class: 'empty' }, 'Καμία κίνηση σε αυτή την περίοδο');
+      }
       put(body,
         offline ? h('p', { class: 'offline-note', html: `${ICON.cloudOff} Χωρίς σύνδεση — τελευταία αποθηκευμένα` }) : null,
-        list.length ? daySections(list, signFor, endBal) : h('p', { class: 'empty' }, 'Καμία κίνηση σε αυτή την περίοδο'));
+        content);
       logInfo('ui.list', 'Λίστα', { type, id, period: p, n: list.length });
     } catch (e) {
       put(body, h('p', { class: 'empty' }, e.message));
