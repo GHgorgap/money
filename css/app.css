@@ -371,8 +371,8 @@ details.picker > .check.sub { padding-left: 34px; font-size: 14px; color: var(--
    Το ύψος παίρνεται από το σταθερό body (όλη η οθόνη), ΟΧΙ από 100dvh: στην εφαρμογή αρχικής οθόνης
    του iOS το 100dvh βγαίνει μικρότερο από την οθόνη και αφήνει κενό κάτω. */
 html, body { overflow: hidden; }
-body { position: fixed; inset: 0; }
-#app { height: 100%; }
+body { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100%); }
+#app { height: var(--app-h, 100%); }
 /* Κάτω από το μενού μόνο όσο χρειάζεται η γραμμή «home» του iPhone (όχι ολόκληρο το περιθώριο) */
 .tabbar { padding-bottom: max(4px, calc(env(safe-area-inset-bottom) - 14px)); }
 
@@ -397,3 +397,8 @@ body { position: fixed; inset: 0; }
 .cmp-row.flag .cmp-diff small { color: var(--exp); font-weight: 700; }
 .cmp-row.first { box-shadow: inset 4px 0 0 var(--exp); }
 @media (max-width: 380px) { .cmp-row { font-size: 12.5px; padding: 8px 8px; } }
+
+/* PIN (κλείδωμα & ορισμός) */
+.pin-input { width: 100%; max-width: 220px; margin: 4px auto; display: block; padding: 12px; border: 1px solid var(--line); border-radius: 12px;
+             background: var(--bg2); color: var(--text); font-size: 26px; letter-spacing: 10px; text-align: center; }
+.pin-box[hidden] { display: none; }
