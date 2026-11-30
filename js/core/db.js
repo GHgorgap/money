@@ -238,7 +238,7 @@ export const imports = {
   },
   async pending() {
     return run('db.imports.pending', sb.from('import_items')
-      .select('id,line_no,bank_label,payee,details,signed_amount,occurred_on,account_id,category_id,final_amount,question,duplicate_of_txn_id,batch:import_batches!inner(status)')
+      .select('id,line_no,bank_label,payee,details,signed_amount,occurred_on,account_id,category_id,final_amount,question,duplicate_of_txn_id,sheet_missing,created_txn_id,batch:import_batches!inner(status)')
       .eq('decision', 'pending').eq('batch.status', 'draft').order('occurred_on'));
   },
   /** Νέες αυτόματες εγγραφές (από τη στιγμή που τις είδες τελευταία φορά) */
@@ -256,6 +256,32 @@ export const imports = {
       { p_item_id: itemId, p_action: action, p_category_id: categoryId, p_amount: amount, p_learn: true }));
   },
   async markSeen() { return run('db.imports.markSeen', sb.rpc('import_mark_seen')); },
+  /** Γραμμή που έσβησε το λογιστήριο: 'keep' (Κράτα) | 'delete' (Σβήσε την κίνηση) */
+  async resolveMissing(itemId, action) {
+    return run('db.imports.resolveMissing', sb.rpc('import_resolve_missing', { p_item_id: itemId, p_action: action }));
+  },
+};
+
+// ---------------------------------------------------------------------
+// Push ειδοποιήσεις (Edge Function money-push + πίνακας push_subscriptions)
+// ---------------------------------------------------------------------
+async function fn(name, body) {
+  const { data, error } = await sb.functions.invoke(name, { body });
+  if (error) { logError('db.fn', `Σφάλμα ${name}`, { error: error.message }); throw new Error('Δεν απάντησε ο server. Δοκίμασε ξανά.'); }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+export const pushApi = {
+  async publicKey() { return (await fn('money-push', { action: 'key' })).publicKey; },
+  /** Αποθήκευση συσκευής (ίδιο endpoint → ενημέρωση) */
+  async save(sub, device) {
+    const j = sub.toJSON();
+    return run('db.push.save', sb.from('push_subscriptions').upsert(
+      { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device }, { onConflict: 'endpoint' }));
+  },
+  async remove(endpoint) { return run('db.push.remove', sb.from('push_subscriptions').delete().eq('endpoint', endpoint)); },
+  async devices() { return run('db.push.devices', sb.from('push_subscriptions').select('id,device,created_at,last_ok_at').order('created_at')); },
+  async test() { return fn('money-push', { action: 'test' }); },
 };
 
 // ---------------------------------------------------------------------

@@ -155,12 +155,20 @@ function renderMonthly(body, totals, months) {
 function importBanner() {
   const el = h('a', { class: 'import-banner', href: '#/pending', hidden: true });
   imports.status().then((st) => {
-    if (!st || (!st.new_count && !st.pending)) return;
+    // προειδοποιήσεις του τελευταίου νυχτερινού ελέγχου (μόνο αν έγινε τις τελευταίες 36 ώρες)
+    const last = st?.last_sync && Date.now() - Date.parse(st.last_sync.ran_at) < 36 * 3600e3 ? st.last_sync.result : null;
+    const warns = [
+      ...(last?.balance_mismatches || []).map((b) => `⚠ Διαφορά υπολοίπου: ${b.account} (${money(b.drift)})`),
+      last?.stale ? `⚠ Καμία νέα κίνηση από το λογιστήριο εδώ και ${last.stale_days} ημέρες` : null,
+    ].filter(Boolean);
+    if (!st || (!st.new_count && !st.pending && !warns.length)) return;
     const parts = [];
     if (st.new_count) parts.push(`Μπήκαν ${st.new_count} νέες εγγραφές από το λογιστήριο`);
     if (st.pending) parts.push(`${st.pending} θέλουν απόφαση`);
-    put(el, h('span', { class: 'dot' }), h('span', { class: 'grow' }, parts.join(' · ')), h('b', {}, 'Δες ›'));
-    el.classList.toggle('has-pending', !!st.pending);
+    put(el, h('span', { class: 'dot' }),
+      h('span', { class: 'grow' }, parts.join(' · '), warns.map((w) => h('span', { class: 'banner-warn' }, w))),
+      h('b', {}, 'Δες ›'));
+    el.classList.toggle('has-pending', !!st.pending || warns.length > 0);
     el.hidden = false;
   }).catch(() => {});
   return el;

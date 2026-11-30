@@ -1,6 +1,7 @@
-// more.js — «Περισσότερα»: κρυφές κατηγορίες, μεταφορά από Money Manager, logs, αποσύνδεση.
-import { h, put, ICON, guard } from '../core/ui.js';
-import { auth, refs, outbox } from '../core/db.js';
+// more.js — «Περισσότερα»: ειδοποιήσεις, κρυφές κατηγορίες, μεταφορά από Money Manager, logs, αποσύνδεση.
+import { h, put, ICON, guard, toast } from '../core/ui.js';
+import { auth, refs, outbox, pushApi } from '../core/db.js';
+import { pushState, enablePush, disablePush } from '../core/push.js';
 import { loadRefs, refreshRefs, mainCategories, subCategories } from '../core/store.js';
 import { plain } from '../core/format.js';
 import { go, refresh } from '../core/router.js';
@@ -17,6 +18,7 @@ export default {
       h('header', { class: 'top' }, h('h1', {}, 'Περισσότερα')),
       h('p', { class: 'version' }, `Έκδοση ${CONFIG.APP_VERSION} · ${CONFIG.APP_DATE}`),
       h('div', { class: 'scroll' },
+        notifyBlock(),
         h('div', { class: 'menu' },
           menuItem('Μεταφορά από Money Manager', 'Excel export → όλο το ιστορικό', () => go('import')),
           menuItem('Logs', 'Σφάλματα και ενέργειες της εφαρμογής', () => go('logs')),
@@ -46,4 +48,32 @@ function catRow(c, isSub) {
     h('span', { class: 'grow' }, plain(c.name)),
     h('button', { class: 'icon-btn ghost', 'aria-label': c.is_hidden ? 'Εμφάνιση' : 'Απόκρυψη', html: c.is_hidden ? ICON.eyeOff : ICON.eye,
       onClick: async () => { await guard(() => refs.setHidden('categories', c.id, !c.is_hidden)); await refreshRefs(); refresh(); } }));
+}
+
+/** Ειδοποιήσεις (push) σε αυτή τη συσκευή: κατάσταση + ενεργοποίηση/δοκιμή/απενεργοποίηση */
+function notifyBlock() {
+  const box = h('div', { class: 'menu notify' }, h('p', { class: 'muted small pad' }, 'Ειδοποιήσεις…'));
+  const paint = async () => {
+    const st = await pushState().catch(() => 'unsupported');
+    const text = {
+      on: 'Ενεργές σε αυτή τη συσκευή. Έρχονται μετά τον νυχτερινό έλεγχο του λογιστηρίου (23:00).',
+      off: 'Ανενεργές σε αυτή τη συσκευή.',
+      denied: 'Τις έχεις απαγορεύσει. Άλλαξέ το από τις Ρυθμίσεις της συσκευής → Ειδοποιήσεις.',
+      'needs-home-screen': 'Στο iPhone/iPad πρώτα: Safari → Κοινοποίηση → «Προσθήκη στην οθόνη Αφετηρίας», και άνοιξε την εφαρμογή από εκεί.',
+      unsupported: 'Αυτός ο browser δεν υποστηρίζει ειδοποιήσεις.',
+    }[st];
+    put(box,
+      h('div', { class: 'menu-item static' },
+        h('span', { class: 'grow' }, h('b', {}, 'Ειδοποιήσεις'), h('span', { class: 'row-sub' }, text)),
+        st === 'on' ? h('span', { class: 'ok-dot', 'aria-label': 'ενεργές' }) : null),
+      st === 'off' ? menuItem('Ενεργοποίηση σε αυτή τη συσκευή', null, async () => {
+        await guard(() => enablePush(), 'Ενεργοποιήθηκαν'); paint(); }) : null,
+      st === 'on' ? menuItem('Δοκιμαστική ειδοποίηση', null, async () => {
+        const r = await guard(() => pushApi.test());
+        if (r && r !== true) toast(r.sent ? `Στάλθηκε σε ${r.sent} ${r.sent === 1 ? 'συσκευή' : 'συσκευές'}` : 'Δεν βρέθηκε συσκευή', r.sent ? 'ok' : 'error'); }) : null,
+      st === 'on' ? menuItem('Απενεργοποίηση σε αυτή τη συσκευή', null, async () => {
+        await guard(() => disablePush(), 'Απενεργοποιήθηκαν'); paint(); }) : null);
+  };
+  paint();
+  return box;
 }

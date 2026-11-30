@@ -42,6 +42,7 @@ export default {
 
 /** Μία εκκρεμότητα: τι ήρθε από το λογιστήριο, η ερώτηση, και οι επιλογές */
 function pendingCard(it) {
+  if (it.sheet_missing) return missingCard(it);
   const kind = it.signed_amount < 0 ? 'expense' : 'income';
   const small = Math.abs(it.signed_amount) < 5;
   const select = categorySelect(kind, it.category_id);
@@ -87,4 +88,22 @@ function categorySelect(kind, selectedId) {
             subs.map((s) => h('option', { value: s.id, selected: s.id === selectedId }, plain(s.name))))
         : h('option', { value: c.id, selected: c.id === selectedId }, plain(c.name));
     }));
+}
+
+/** Γραμμή που έσβησε το λογιστήριο από το Sheet: «Κράτα» ή «Σβήσε» την κίνηση */
+function missingCard(it) {
+  const kind = it.signed_amount < 0 ? 'expense' : 'income';
+  const done = async (action) => {
+    const r = await guard(() => imports.resolveMissing(it.id, action), action === 'delete' ? 'Σβήστηκε' : 'Κρατήθηκε');
+    if (r !== undefined) { await refreshRefs().catch(() => {}); refresh(); }
+  };
+  return h('div', { class: 'pending-card missing' },
+    h('div', { class: 'pc-head' },
+      h('span', { class: 'grow' }, h('b', {}, it.payee || '—'), ' · ', it.details || ''),
+      h('span', { class: kind === 'income' ? 'inc' : 'exp' }, money(Math.abs(it.signed_amount)))),
+    h('div', { class: 'row-sub' }, `${dmy(it.occurred_on)} · ${accountById(it.account_id)?.name || it.bank_label}`),
+    h('p', { class: 'pc-q' }, it.question),
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn', onClick: () => done('keep') }, 'Κράτα'),
+      h('button', { class: 'btn btn-danger grow', onClick: () => done('delete') }, 'Σβήσε')));
 }

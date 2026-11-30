@@ -346,3 +346,9 @@ details.picker > .check.sub { padding-left: 34px; font-size: 14px; color: var(--
 .rep-sec .stat-row { padding-left: 14px; padding-right: 10px; }
 .rep-sec .stat-row:last-child { border-bottom: 0; }
 .rep-sec:last-child { margin-bottom: 16px; }
+
+/* ---- Ειδοποιήσεις / λογιστήριο ---- */
+.menu-item.static { cursor: default; }
+.ok-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); flex: none; }
+.banner-warn { display: block; font-size: 12.5px; color: #ffcf7a; margin-top: 2px; }
+.pending-card.missing { border-left: 3px solid #c2463b; }
