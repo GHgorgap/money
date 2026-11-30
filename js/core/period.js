@@ -116,7 +116,8 @@ export function chartSpec(p = current()) {
     const months = (e.y - s.y) * 12 + e.m - s.m + 1;
     return { unit: 'month', count: Math.min(Math.max(months, 2), 60), end: addDays(p.end, -1) };
   }
-  const count = { day: 14, week: 12, month: 18, year: 6 }[p.unit];
+  // έτος: πολλά χρόνια πίσω (τα άδεια αρχικά κόβονται στο γράφημα) → σέρνεται αριστερά για τα παλιά
+  const count = { day: 14, week: 12, month: 18, year: 25 }[p.unit];
   const t = todayIso();
   // τελευταίο διάστημα: το τρέχον, ή το επιλεγμένο αν είναι μελλοντικό
   return { unit: p.unit, count, end: p.start > t ? p.start : t };

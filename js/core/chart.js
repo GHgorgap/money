@@ -68,6 +68,11 @@ export function monthChart({ query, onPick, tone = 'exp' }) {
         const r2 = await stats.series({ ...query, unit: spec.unit, end: p.start, count: spec.count });
         data = r2.data.map((d) => ({ start: d.start, v: Number(d.value) }));
       }
+      // Έτος: κόβουμε τα άδεια χρόνια στην αρχή (πριν την πρώτη κίνηση), κρατώντας τουλάχιστον 6
+      if (spec.unit === 'year') {
+        const first = data.findIndex((d) => d.v !== 0);
+        data = data.slice(Math.max(0, Math.min(first < 0 ? data.length : first, data.length - 6)));
+      }
       fetched = { k, unit: spec.unit };
     } catch (e) {
       logWarn('ui.chart', 'Αποτυχία γραφήματος', { error: e.message });
@@ -90,7 +95,7 @@ export function monthChart({ query, onPick, tone = 'exp' }) {
     if (isHidden() || !data.length) { scroller.replaceChildren(); return; }
     const n = data.length;
     const avail = scroller.clientWidth || el.clientWidth || 360;
-    const sp = Math.max(54, avail / n);                    // απόσταση μηνών
+    const sp = Math.max(unit === 'year' ? 72 : 54, avail / n);   // απόσταση σημείων (τα έτη έχουν μεγάλα ποσά)
     const W = Math.round(sp * n) + 14;                    // +περιθώριο για την ετικέτα του τελευταίου μήνα
     const vals = data.map((d) => d.v);
     const max = Math.max(...vals, 0), min = Math.min(...vals, 0);
