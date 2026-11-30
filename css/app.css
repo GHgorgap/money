@@ -332,3 +332,17 @@ details.picker > .check.sub { padding-left: 34px; font-size: 14px; color: var(--
 .rep-net small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 .check.all { font-weight: 600; border-top: 0 !important; }
 .empty.small { padding: 8px 16px; font-size: 13px; }
+
+/* ---- Αναφορά: τρεις ενότητες που ξεχωρίζουν ---- */
+.rep-summary .sub { color: #b5bac3; }
+.rep-sec { margin: 12px 10px 0; border-radius: 14px; background: var(--card); overflow: hidden; border-left: 4px solid var(--c); }
+.rep-sec.tone-income { --c: var(--inc); }
+.rep-sec.tone-expense { --c: var(--exp); }
+.rep-sec.tone-subtracted { --c: #8a909c; opacity: .92; }
+.rep-sec-head { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 14px 4px; }
+.rep-sec-head span { font-size: 13px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--c); }
+.rep-sec-head b { font-size: 16px; color: var(--c); }
+.rep-sec .bar { margin: 6px 14px 4px; }
+.rep-sec .stat-row { padding-left: 14px; padding-right: 10px; }
+.rep-sec .stat-row:last-child { border-bottom: 0; }
+.rep-sec:last-child { margin-bottom: 16px; }
