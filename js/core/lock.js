@@ -1,11 +1,9 @@
 // =====================================================================
-// lock.js — Κλείδωμα εφαρμογής με Face ID / Touch ID / κωδικό συσκευής (WebAuthn, passkey της συσκευής).
-//   * Ενεργοποίηση ανά συσκευή (Περισσότερα → Κλείδωμα). Δημιουργεί ένα κλειδί «Οικονομικά» στη συσκευή.
-//   * Ζητείται σε κάθε άνοιγμα της εφαρμογής και κάθε φορά που επιστρέφεις σε αυτήν
-//     (εκτός αν έλειψες λιγότερο από GRACE_MS — π.χ. μια ματιά σε ειδοποίηση).
-//   * Αποτυχία/ακύρωση → ξανά δοκιμή, PIN (αν έχει οριστεί) ή «Σύνδεση με κωδικό» (αποσύνδεση → email & κωδικός).
-//   * PIN 6 ψηφίων: εφεδρικό για όταν δεν δουλεύει το Face ID (ή μόνο του, σε συσκευή χωρίς Face ID).
-//     Κρατιέται μόνο ως PBKDF2 hash στη συσκευή. PIN_MAX_FAILS λάθη στη σειρά → αποσύνδεση.
+// lock.js — Κλείδωμα εφαρμογής με PIN 6 ψηφίων (ανά συσκευή).
+//   * Ζητείται σε κάθε άνοιγμα και κάθε φορά που επιστρέφεις (εκτός αν έλειψες < GRACE_MS).
+//   * Το PIN κρατιέται μόνο ως PBKDF2 hash στη συσκευή. PIN_MAX_FAILS λάθη στη σειρά → αποσύνδεση.
+//   * Face ID ΔΕΝ χρησιμοποιείται: σε web εφαρμογή το iOS βγάζει πάντα παράθυρο «Use Passkey»
+//     (απόφαση χρήστη 30/11/2026). Παλιό κλειδί Face ID σβήνεται αυτόματα.
 // Δεν αλλάζει τίποτα στη βάση ή στη σύνδεση Supabase: είναι πύλη μπροστά από την οθόνη.
 // =====================================================================
 import { h, ICON } from './ui.js';
@@ -19,7 +17,6 @@ const PIN_LEN = 6, PIN_MAX_FAILS = 5, PIN_ITER = 150_000;
 const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
 const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const saved = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } };
 const savedPin = () => { try { return JSON.parse(localStorage.getItem(PIN_KEY) || 'null'); } catch { return null; } };
 
 /** PBKDF2-SHA256(pin, salt) → base64 */
@@ -47,82 +44,52 @@ async function checkPin(pin) {
   return p.fails >= PIN_MAX_FAILS ? 'locked' : 'wrong';
 }
 
-export const lockSupported = async () =>
-  !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false);
-export const faceEnabled = () => !!saved()?.id;
-export const lockEnabled = () => faceEnabled() || pinEnabled();
+export const lockEnabled = () => pinEnabled();
+// Παλιό κλείδωμα Face ID (έως v0.10.3): δεν χρησιμοποιείται πια
+try { localStorage.removeItem(KEY); } catch { /* */ }
 
-/** Ενεργοποίηση: δημιουργεί κλειδί συσκευής (ζητά Face ID). */
-export async function enableLock(email) {
-  const cred = await navigator.credentials.create({ publicKey: {
-    challenge: rnd(32),
-    rp: { name: 'Οικονομικά', id: location.hostname },
-    user: { id: rnd(16), name: email || 'money', displayName: 'Οικονομικά' },
-    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
-    timeout: 60_000,
-  } });
-  localStorage.setItem(KEY, JSON.stringify({ id: toB64(cred.rawId), at: Date.now() }));
-  logInfo('ui.lock', 'Ενεργοποίηση κλειδώματος');
-}
-export function disableLock() { localStorage.removeItem(KEY); logInfo('ui.lock', 'Απενεργοποίηση κλειδώματος'); }
-
-/** Έλεγχος ταυτότητας (Face ID). true αν πέτυχε. */
-async function verify() {
-  const s = saved();
-  if (!s) return false;
-  try {
-    await navigator.credentials.get({ publicKey: {
-      challenge: rnd(32), rpId: location.hostname, userVerification: 'required', timeout: 60_000,
-      allowCredentials: [{ type: 'public-key', id: fromB64(s.id), transports: ['internal'] }],
-    } });
-    return true;
-  } catch (e) {
-    logWarn('ui.lock', 'Αποτυχία ξεκλειδώματος', { error: e.name });
-    return false;
-  }
+/** Αριθμητικό πληκτρολόγιο PIN στην οθόνη (το iPhone δεν ανοίγει πληκτρολόγιο μόνο του στο άνοιγμα).
+ *  onComplete(pin) → true αν δεχτήκαμε το PIN (αλλιώς καθαρίζει και περιμένει ξανά). */
+export function pinPad(onComplete) {
+  let val = '';
+  const dots = h('div', { class: 'pin-dots', 'aria-label': 'PIN' });
+  const paint = () => dots.replaceChildren(...Array.from({ length: PIN_LEN }, (_, i) => h('span', { class: i < val.length ? 'on' : '' })));
+  const press = async (d) => {
+    if (d === 'del') val = val.slice(0, -1);
+    else if (val.length < PIN_LEN) val += d;
+    paint();
+    if (val.length === PIN_LEN) { const v = val; val = ''; const ok = await onComplete(v); if (!ok) paint(); }
+  };
+  const key = (label, d, cls = '') => h('button', { type: 'button', class: `pin-key ${cls}`, 'aria-label': d === 'del' ? 'Διαγραφή' : label, onClick: () => press(d) }, label);
+  paint();
+  return h('div', { class: 'pin-pad' }, dots,
+    h('div', { class: 'pin-keys' },
+      ...'123456789'.split('').map((n) => key(n, n)), h('span'), key('0', '0'), key('⌫', 'del', 'ghost')));
 }
 
 let overlay = null;
-/** Πλήρης έξοδος: σβήνει κλείδωμα & PIN της συσκευής και ζητά email & κωδικό */
-async function signOutAll() { disableLock(); removePin(); await auth.signOut(); location.reload(); }
+/** Πλήρης έξοδος: σβήνει το PIN της συσκευής και ζητά email & κωδικό */
+async function signOutAll() { removePin(); await auth.signOut(); location.reload(); }
 
-/** Κλειδώνει (αν είναι ενεργό) και περιμένει ξεκλείδωμα */
+/** Κλειδώνει (αν υπάρχει PIN) και περιμένει ξεκλείδωμα */
 export function lockNow() {
   if (!lockEnabled() || overlay) return Promise.resolve();
   return new Promise((resolve) => {
-    const done = () => { overlay.remove(); overlay = null; resolve(); };
     const msg = h('p', { class: 'lock-msg' }, '');
-    const pinIn = h('input', { class: 'pin-input', type: 'password', inputmode: 'numeric', pattern: '[0-9]*', maxlength: String(PIN_LEN),
-      autocomplete: 'off', 'aria-label': 'PIN', placeholder: '••••••',
-      onInput: async (e) => {
-        const v = e.target.value.replace(/\D/g, '').slice(0, PIN_LEN);
-        e.target.value = v;
-        if (v.length < PIN_LEN) return;
-        const r = await checkPin(v);
-        if (r === 'ok') return done();
-        e.target.value = '';
-        if (r === 'locked') { msg.textContent = 'Πολλά λάθη — σύνδεση με email & κωδικό.'; setTimeout(signOutAll, 1200); return; }
-        msg.textContent = `Λάθος PIN (απομένουν ${PIN_MAX_FAILS - savedPin().fails}).`;
-      } });
-    const pinBox = h('div', { class: 'pin-box', hidden: faceEnabled() }, pinIn);
-    const showPin = () => { pinBox.hidden = false; pinBtn && (pinBtn.hidden = true); msg.textContent = ''; pinIn.focus(); };
-    const tryFace = async () => {
-      msg.textContent = '';
-      if (await verify()) done();
-      else msg.textContent = pinEnabled() ? 'Δεν έγινε ξεκλείδωμα. Δοκίμασε ξανά ή βάλε PIN.' : 'Δεν έγινε ξεκλείδωμα. Δοκίμασε ξανά.';
-    };
-    const pinBtn = faceEnabled() && pinEnabled() ? h('button', { class: 'btn', onClick: showPin }, 'Με PIN') : null;
+    const pad = pinPad(async (v) => {
+      const r = await checkPin(v);
+      if (r === 'ok') { overlay.remove(); overlay = null; resolve(); return true; }
+      if (r === 'locked') { msg.textContent = 'Πολλά λάθη — σύνδεση με email & κωδικό.'; setTimeout(signOutAll, 1200); return false; }
+      msg.textContent = `Λάθος PIN (απομένουν ${PIN_MAX_FAILS - savedPin().fails}).`;
+      return false;
+    });
     overlay = h('div', { class: 'lock', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Κλειδωμένο' },
       h('div', { class: 'lock-box' },
         h('span', { class: 'lock-icon', html: ICON.lock }),
         h('h2', {}, 'Οικονομικά'),
-        faceEnabled() ? h('button', { class: 'btn btn-primary', onClick: tryFace }, 'Ξεκλείδωμα με Face ID') : null,
-        pinBtn, pinBox, msg,
-        h('button', { class: 'btn ghost small', onClick: signOutAll }, 'Σύνδεση με email & κωδικό')));
+        pad, msg,
+        h('button', { class: 'btn ghost small', onClick: signOutAll }, 'Ξέχασα το PIN')));
     document.body.append(overlay);
-    if (faceEnabled()) tryFace();      // αυτόματα (όπου ο browser το επιτρέπει χωρίς πάτημα)
-    else pinIn.focus();
   });
 }
 

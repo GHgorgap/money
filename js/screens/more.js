@@ -2,7 +2,7 @@
 import { h, put, ICON, guard, toast } from '../core/ui.js';
 import { auth, refs, outbox, pushApi } from '../core/db.js';
 import { pushState, enablePush, disablePush } from '../core/push.js';
-import { lockSupported, faceEnabled, pinEnabled, enableLock, disableLock, setPin, removePin, PIN_LENGTH } from '../core/lock.js';
+import { pinEnabled, setPin, removePin, PIN_LENGTH, pinPad } from '../core/lock.js';
 import { loadRefs, refreshRefs, mainCategories, subCategories } from '../core/store.js';
 import { plain } from '../core/format.js';
 import { go, refresh } from '../core/router.js';
@@ -88,19 +88,13 @@ function notifyBlock() {
 /** Κλείδωμα με Face ID / Touch ID σε αυτή τη συσκευή */
 function lockBlock() {
   const box = h('div', {}, section('Κλείδωμα'));
-  const paint = async () => {
-    const ok = await lockSupported();
-    const on = faceEnabled(), pin = pinEnabled();
+  const paint = () => {
+    const pin = pinEnabled();
     put(box,
-      section('Κλείδωμα', on || pin ? 'Ενεργό' : 'Ανενεργό', on || pin),
-      h('p', { class: 'section-note' }, [
-        !ok ? 'Face ID: δεν υποστηρίζεται εδώ' : on ? 'Face ID: ενεργό' : 'Face ID: ανενεργό',
-        pin ? 'PIN: ενεργό' : 'PIN: ανενεργό'].join(' · ')),
-      ok && !on ? menuItem('Ενεργοποίηση Face ID σε αυτή τη συσκευή', null, async () => {
-        const s = await auth.session();
-        await guard(() => enableLock(s?.user?.email), 'Ενεργοποιήθηκε'); paint(); }) : null,
-      on ? menuItem('Απενεργοποίηση Face ID σε αυτή τη συσκευή', null, () => { disableLock(); toast('Απενεργοποιήθηκε', 'ok'); paint(); }) : null,
-      menuItem(pin ? 'Αλλαγή PIN' : 'Ορισμός PIN', `${PIN_LENGTH} ψηφία — όταν δεν δουλεύει το Face ID`, async () => {
+      section('Κλείδωμα με PIN', pin ? 'Ενεργό' : 'Ανενεργό', pin),
+      h('p', { class: 'section-note' }, pin ? `Ζητείται σε κάθε άνοιγμα της εφαρμογής σε αυτή τη συσκευή.`
+        : `Ορίστε PIN ${PIN_LENGTH} ψηφίων για να κλειδώνει η εφαρμογή σε αυτή τη συσκευή.`),
+      menuItem(pin ? 'Αλλαγή PIN' : 'Ορισμός PIN', null, async () => {
         const a = await askPin('Νέο PIN'); if (!a) return;
         const b = await askPin('Ξανά το ίδιο PIN'); if (!b) return;
         if (a !== b) { toast('Τα δύο PIN δεν ταιριάζουν', 'error'); return; }
@@ -111,18 +105,15 @@ function lockBlock() {
   return box;
 }
 
-/** Παράθυρο εισαγωγής PIN (αριθμητικό πληκτρολόγιο) → string ή null */
+/** Παράθυρο εισαγωγής PIN (πληκτρολόγιο στην οθόνη) → string ή null */
 function askPin(title) {
   return new Promise((resolve) => {
     const close = (v) => { wrap.remove(); resolve(v); };
-    const inp = h('input', { class: 'pin-input', type: 'password', inputmode: 'numeric', pattern: '[0-9]*', maxlength: String(PIN_LENGTH),
-      autocomplete: 'off', 'aria-label': title, placeholder: '••••••',
-      onInput: (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH); if (e.target.value.length === PIN_LENGTH) close(e.target.value); } });
     const wrap = h('div', { class: 'modal-wrap', onClick: (e) => e.target === wrap && close(null) },
       h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' },
-        h('p', {}, h('b', {}, title)), inp,
+        h('p', { class: 'center' }, h('b', {}, title)),
+        pinPad(async (v) => { close(v); return true; }),
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn', onClick: () => close(null) }, 'Άκυρο'))));
     document.body.append(wrap);
-    inp.focus();
   });
 }
