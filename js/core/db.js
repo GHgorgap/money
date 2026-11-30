@@ -238,7 +238,7 @@ export const imports = {
   },
   async pending() {
     return run('db.imports.pending', sb.from('import_items')
-      .select('id,line_no,bank_label,payee,details,signed_amount,occurred_on,account_id,category_id,final_amount,question,duplicate_of_txn_id,sheet_missing,created_txn_id,batch:import_batches!inner(status)')
+      .select('id,line_no,bank_label,payee,details,signed_amount,occurred_on,account_id,category_id,final_amount,question,duplicate_of_txn_id,sheet_missing,created_txn_id,transfer,batch:import_batches!inner(status)')
       .eq('decision', 'pending').eq('batch.status', 'draft').order('occurred_on'));
   },
   /** Νέες αυτόματες εγγραφές (από τη στιγμή που τις είδες τελευταία φορά) */
@@ -256,6 +256,10 @@ export const imports = {
       { p_item_id: itemId, p_action: action, p_category_id: categoryId, p_amount: amount, p_learn: true }));
   },
   async markSeen() { return run('db.imports.markSeen', sb.rpc('import_mark_seen')); },
+  /** Μεταφορά: accountId = ο άλλος λογαριασμός· null = «Δεν είναι μεταφορά» */
+  async resolveTransfer(itemId, accountId) {
+    return run('db.imports.resolveTransfer', sb.rpc('import_resolve_transfer', { p_item_id: itemId, p_account_id: accountId }));
+  },
   /** Γραμμή που έσβησε το λογιστήριο: 'keep' (Κράτα) | 'delete' (Σβήσε την κίνηση) */
   async resolveMissing(itemId, action) {
     return run('db.imports.resolveMissing', sb.rpc('import_resolve_missing', { p_item_id: itemId, p_action: action }));

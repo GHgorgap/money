@@ -5,7 +5,7 @@
 // =====================================================================
 import { h, put, ICON, guard } from '../core/ui.js';
 import { imports } from '../core/db.js';
-import { loadRefs, refreshRefs, accountById, mainCategories, subCategories } from '../core/store.js';
+import { state, loadRefs, refreshRefs, accountById, mainCategories, subCategories } from '../core/store.js';
 import { money, plain, dmy } from '../core/format.js';
 import { back, refresh } from '../core/router.js';
 import { txnRow } from './transactions.js';
@@ -43,6 +43,7 @@ export default {
 /** Μία εκκρεμότητα: τι ήρθε από το λογιστήριο, η ερώτηση, και οι επιλογές */
 function pendingCard(it) {
   if (it.sheet_missing) return missingCard(it);
+  if (it.transfer) return transferCard(it);
   const kind = it.signed_amount < 0 ? 'expense' : 'income';
   const small = Math.abs(it.signed_amount) < 5;
   const select = categorySelect(kind, it.category_id);
@@ -106,4 +107,29 @@ function missingCard(it) {
     h('div', { class: 'actions' },
       h('button', { class: 'btn', onClick: () => done('keep') }, 'Κράτα'),
       h('button', { class: 'btn btn-danger grow', onClick: () => done('delete') }, 'Σβήσε')));
+}
+
+/** Μεταφορά χωρίς τη δεύτερη πλευρά στο λογιστήριο (π.χ. ΙΔΙΟΣ → ανάληψη): ποιος είναι ο άλλος λογαριασμός; */
+function transferCard(it) {
+  const out = it.signed_amount < 0;
+  const cash = state.refs.accounts.find((a) => /^cash$/i.test(a.name));
+  const select = h('select', { class: 'field-val', 'aria-label': out ? 'Προς λογαριασμό' : 'Από λογαριασμό' },
+    state.refs.groups.slice().sort((a, b) => a.sort_order - b.sort_order).map((g) => {
+      const accs = state.refs.accounts.filter((a) => a.group_id === g.id && !a.is_hidden && a.id !== it.account_id);
+      return accs.length ? h('optgroup', { label: g.name }, accs.map((a) => h('option', { value: a.id, selected: a.id === cash?.id }, a.name))) : null;
+    }));
+  const done = async (accountId) => {
+    const r = await guard(() => imports.resolveTransfer(it.id, accountId), accountId ? 'Καταχωρήθηκε η μεταφορά' : 'Εντάξει — διάλεξε κατηγορία');
+    if (r !== undefined) { await refreshRefs().catch(() => {}); refresh(); }
+  };
+  return h('div', { class: 'pending-card transfer' },
+    h('div', { class: 'pc-head' },
+      h('span', { class: 'grow' }, h('b', {}, it.payee || '—'), ' · ', it.details || ''),
+      h('span', { class: 'tr' }, money(Math.abs(it.signed_amount)))),
+    h('div', { class: 'row-sub' }, `${dmy(it.occurred_on)} · ${accountById(it.account_id)?.name || it.bank_label}`),
+    h('p', { class: 'pc-q' }, it.question),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, out ? 'Προς' : 'Από'), select),
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn', onClick: () => done(null) }, 'Δεν είναι μεταφορά'),
+      h('button', { class: 'btn btn-primary grow', onClick: () => done(select.value) }, 'Μεταφορά')));
 }
