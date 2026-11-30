@@ -6,6 +6,7 @@ import { h, put, ICON, toast } from './core/ui.js';
 import { auth, outbox } from './core/db.js';
 import { route, start, go } from './core/router.js';
 import { logInfo, logError } from './core/log.js';
+import { lockNow, watchBackground } from './core/lock.js';
 import { renderLogin } from './screens/login.js';
 import transactions from './screens/transactions.js';
 import entry from './screens/entry.js';
@@ -24,6 +25,8 @@ async function boot() {
   registerServiceWorker();
   const session = await auth.session().catch(() => null);
   if (!session) return renderLogin(app, boot);
+  await lockNow();                       // Face ID, αν είναι ενεργό σε αυτή τη συσκευή
+  watchBackground();
 
   // Πύλη μελών: ελέγχεται μόνο με σύνδεση (offline εμπιστευόμαστε την αποθηκευμένη συνεδρία)
   if (navigator.onLine) {

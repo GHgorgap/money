@@ -2,6 +2,7 @@
 import { h, put, ICON, guard, toast } from '../core/ui.js';
 import { auth, refs, outbox, pushApi } from '../core/db.js';
 import { pushState, enablePush, disablePush } from '../core/push.js';
+import { lockSupported, lockEnabled, enableLock, disableLock } from '../core/lock.js';
 import { loadRefs, refreshRefs, mainCategories, subCategories } from '../core/store.js';
 import { plain } from '../core/format.js';
 import { go, refresh } from '../core/router.js';
@@ -18,6 +19,7 @@ export default {
       h('header', { class: 'top' }, h('h1', {}, 'Περισσότερα')),
       h('p', { class: 'version' }, `Έκδοση ${CONFIG.APP_VERSION} · ${CONFIG.APP_DATE}`),
       h('div', { class: 'scroll' },
+        lockBlock(),
         notifyBlock(),
         h('div', { class: 'menu' },
           menuItem('Μεταφορά από Money Manager', 'Excel export → όλο το ιστορικό', () => go('import')),
@@ -73,6 +75,27 @@ function notifyBlock() {
         if (r && r !== true) toast(r.sent ? `Στάλθηκε σε ${r.sent} ${r.sent === 1 ? 'συσκευή' : 'συσκευές'}` : 'Δεν βρέθηκε συσκευή', r.sent ? 'ok' : 'error'); }) : null,
       st === 'on' ? menuItem('Απενεργοποίηση σε αυτή τη συσκευή', null, async () => {
         await guard(() => disablePush(), 'Απενεργοποιήθηκαν'); paint(); }) : null);
+  };
+  paint();
+  return box;
+}
+
+/** Κλείδωμα με Face ID / Touch ID σε αυτή τη συσκευή */
+function lockBlock() {
+  const box = h('div', { class: 'menu' });
+  const paint = async () => {
+    const ok = await lockSupported();
+    const on = lockEnabled();
+    put(box,
+      h('div', { class: 'menu-item static' },
+        h('span', { class: 'grow' }, h('b', {}, 'Κλείδωμα με Face ID'),
+          h('span', { class: 'row-sub' }, !ok ? 'Αυτή η συσκευή/browser δεν υποστηρίζει Face ID / Touch ID.'
+            : on ? 'Ενεργό: ζητείται σε κάθε άνοιγμα της εφαρμογής.' : 'Ανενεργό σε αυτή τη συσκευή.')),
+        on ? h('span', { class: 'ok-dot', 'aria-label': 'ενεργό' }) : null),
+      ok && !on ? menuItem('Ενεργοποίηση σε αυτή τη συσκευή', null, async () => {
+        const s = await auth.session();
+        await guard(() => enableLock(s?.user?.email), 'Ενεργοποιήθηκε'); paint(); }) : null,
+      on ? menuItem('Απενεργοποίηση σε αυτή τη συσκευή', null, () => { disableLock(); toast('Απενεργοποιήθηκε', 'ok'); paint(); }) : null);
   };
   paint();
   return box;
