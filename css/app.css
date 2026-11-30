@@ -410,3 +410,6 @@ details.picker > .check.sub { padding-left: 34px; font-size: 14px; color: var(--
 .pin-key.ghost { background: none; font-size: 24px; }
 .modal .pin-keys { grid-template-columns: repeat(3, 64px); } .modal .pin-key { width: 64px; height: 64px; }
 .center { text-align: center; }
+
+/* Χωρίς ζουμ από διπλό πάτημα (π.χ. ίδιο ψηφίο δύο φορές στο PIN) */
+button, a, .pin-key, .menu-item, .row { touch-action: manipulation; }
