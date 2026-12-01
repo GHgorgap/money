@@ -283,6 +283,13 @@ async function fn(name, body) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
+/** Backup στο Google Drive (Edge Function money-backup· κατάσταση από τη βάση, χωρίς το token) */
+export const backupApi = {
+  async status() { return run('db.backup.status', sb.rpc('backup_status')); },
+  async authUrl() { return fn('money-backup', { action: 'auth_url' }); },
+  async run() { return fn('money-backup', { action: 'run' }); },
+  async disconnect() { return fn('money-backup', { action: 'disconnect' }); },
+};
 /** Φωνή/κείμενο → προτεινόμενες κινήσεις (Edge Function money-voice· δεν αποθηκεύει) */
 export const voiceApi = {
   async parse(text, ctx = {}) { return fn('money-voice', { text, account_id: ctx.account_id || null, category_id: ctx.category_id || null, default_date: ctx.date || null }); },

@@ -1,10 +1,10 @@
 // more.js — «Περισσότερα»: ειδοποιήσεις, κρυφές κατηγορίες, μεταφορά από Money Manager, logs, αποσύνδεση.
-import { h, put, ICON, guard, toast } from '../core/ui.js';
-import { auth, refs, outbox, pushApi } from '../core/db.js';
+import { h, put, ICON, guard, toast, confirmBox } from '../core/ui.js';
+import { auth, refs, outbox, pushApi, backupApi } from '../core/db.js';
 import { pushState, enablePush, disablePush } from '../core/push.js';
 import { pinEnabled, setPin, removePin, PIN_LENGTH, pinPad } from '../core/lock.js';
 import { loadRefs, refreshRefs, mainCategories, subCategories } from '../core/store.js';
-import { plain } from '../core/format.js';
+import { plain, dmyLong } from '../core/format.js';
 import { go, refresh } from '../core/router.js';
 import { CONFIG } from '../config.js';
 
@@ -21,6 +21,7 @@ export default {
       h('div', { class: 'scroll' },
         lockBlock(),
         notifyBlock(),
+        backupBlock(),
         section('Εργαλεία'),
         h('div', { class: 'menu' },
           menuItem('Μεταφορά από Money Manager', 'Excel export → όλο το ιστορικό', () => go('import')),
@@ -59,6 +60,40 @@ function catRow(c, isSub) {
 }
 
 /** Ειδοποιήσεις (push) σε αυτή τη συσκευή: κατάσταση + ενεργοποίηση/δοκιμή/απενεργοποίηση */
+/** Backup στο Google Drive: κατάσταση, σύνδεση, «Backup τώρα» */
+function backupBlock() {
+  const box = h('div', {}, section('Backup'), h('p', { class: 'section-note' }, 'Έλεγχος…'));
+  // επιστροφή από τη Google: ?drive=ok|error
+  const q = new URLSearchParams(location.search).get('drive');
+  if (q) {
+    toast(q === 'ok' ? 'Το Google Drive συνδέθηκε και πάρθηκε το πρώτο backup' : 'Η σύνδεση με το Google Drive δεν ολοκληρώθηκε', q === 'ok' ? 'ok' : 'error');
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
+  const paint = async () => {
+    const st = await backupApi.status().catch(() => null);
+    if (!st) { put(box, section('Backup'), h('p', { class: 'section-note' }, 'Δεν φορτώθηκε η κατάσταση.')); return; }
+    const ok = st.connected && st.last_ok && st.last_status?.startsWith('OK');
+    const when = st.last_run ? dmyLong(st.last_run) : null;
+    put(box,
+      section('Backup', st.connected ? (ok ? 'Ενεργό' : 'Πρόβλημα') : 'Ανενεργό', !!ok),
+      h('p', { class: 'section-note' }, st.connected
+        ? `Κάθε νύχτα στο Google Drive (${st.drive_email || 'συνδεδεμένο'}), φάκελος «Οικονομικά – Backup», κρατά ${st.keep_days} ημέρες.`
+        : 'Σύνδεσε το Google Drive για να κρατιέται κάθε νύχτα αντίγραφο των Οικονομικών (τελευταίες 10 ημέρες).'),
+      when ? h('p', { class: 'section-note' }, `Τελευταίο: ${when} · ${st.last_status}`) : null,
+      !st.connected ? menuItem('Σύνδεση με Google Drive', null, async () => {
+        const r = await guard(() => backupApi.authUrl()); if (r?.url) location.href = r.url; }) : null,
+      st.connected ? menuItem('Backup τώρα', null, async () => {
+        const r = await guard(() => backupApi.run());
+        if (r && r !== true) toast(r.ok ? 'Το backup πάρθηκε' : r.status, r.ok ? 'ok' : 'error');
+        paint(); }) : null,
+      st.connected ? menuItem('Αποσύνδεση Google Drive', 'Τα αρχεία στο Drive μένουν', async () => {
+        if (!(await confirmBox('Να σταματήσει το νυχτερινό backup; Τα αρχεία που υπάρχουν ήδη στο Drive μένουν.', 'Αποσύνδεση'))) return;
+        await guard(() => backupApi.disconnect(), 'Αποσυνδέθηκε'); paint(); }) : null);
+  };
+  paint();
+  return box;
+}
+
 function notifyBlock() {
   const box = h('div', { class: 'notify' }, section('Ειδοποιήσεις'), h('p', { class: 'section-note' }, 'Έλεγχος…'));
   const paint = async () => {
