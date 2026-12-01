@@ -84,8 +84,9 @@ function renderDaily(body, totals, list, offline) {
 /** Κινήσεις ομαδοποιημένες ανά ημέρα (κοινό για Κινήσεις, κατηγορία, λογαριασμό).
  *  signFor(t) → 'inc' | 'exp' για τα σύνολα ημέρας (π.χ. μεταφορές ενός λογαριασμού).
  *  endBalance: υπόλοιπο λογαριασμού στο τέλος της πιο πρόσφατης ημέρας της λίστας → σε κάθε ημέρα
- *  φαίνεται το υπόλοιπο στο τέλος της (υπολογίζεται προς τα πίσω από τις κινήσεις). */
-export function daySections(list, signFor = null, endBalance = null) {
+ *  φαίνεται το υπόλοιπο στο τέλος της (υπολογίζεται προς τα πίσω από τις κινήσεις).
+ *  Πάτημα στη γραμμή ημέρας → νέα κίνηση (φωνή) με αυτή την ημερομηνία· ctx = 'acc/<id>' | 'cat/<id>' για πρόταση. */
+export function daySections(list, signFor = null, endBalance = null, ctx = '') {
   const days = new Map();
   const multiMonth = new Set(list.map((t) => { const p = athensParts(t.occurred_at); return p.y * 12 + p.m; })).size > 1;
   for (const t of list) {
@@ -100,7 +101,8 @@ export function daySections(list, signFor = null, endBalance = null) {
       const dayEnd = running;
       if (running !== null) running -= s.net;
       return h('section', { class: 'day' },
-        h('div', { class: 'day-head' },
+        h('div', { class: 'day-head', role: 'button', title: 'Νέα κίνηση αυτή την ημέρα',
+          onClick: () => go(`voice/${ctx ? `${ctx}/` : ''}d/${p.y}-${String(p.m + 1).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`) },
           h('span', { class: 'day-num' }, p.d),
           h('span', { class: `wd ${p.wd === 6 ? 'sat' : p.wd === 0 ? 'sun' : ''}` }, WEEKDAYS[p.wd]),
           multiMonth ? h('span', { class: 'day-my' }, `${String(p.m + 1).padStart(2, '0')}/${p.y}`) : null,

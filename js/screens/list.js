@@ -91,7 +91,7 @@ const screen = {
         content = h('div', { class: 'sub-breakdown' },
           categoryBlock(rows, total, (r) => go(`list/cat/${r.category_id}${r.only ? '/only' : ''}`), cat.kind));
       } else {
-        content = list.length ? daySections(list, signFor, endBal) : h('p', { class: 'empty' }, 'Καμία κίνηση σε αυτή την περίοδο');
+        content = list.length ? daySections(list, signFor, endBal, `${isAcc ? 'acc' : 'cat'}/${id}`) : h('p', { class: 'empty' }, 'Καμία κίνηση σε αυτή την περίοδο');
       }
       put(body,
         offline ? h('p', { class: 'offline-note', html: `${ICON.cloudOff} Χωρίς σύνδεση — τελευταία αποθηκευμένα` }) : null,

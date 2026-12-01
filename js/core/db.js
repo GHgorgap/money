@@ -285,7 +285,7 @@ async function fn(name, body) {
 }
 /** Φωνή/κείμενο → προτεινόμενες κινήσεις (Edge Function money-voice· δεν αποθηκεύει) */
 export const voiceApi = {
-  async parse(text, ctx = {}) { return fn('money-voice', { text, account_id: ctx.account_id || null, category_id: ctx.category_id || null }); },
+  async parse(text, ctx = {}) { return fn('money-voice', { text, account_id: ctx.account_id || null, category_id: ctx.category_id || null, default_date: ctx.date || null }); },
 };
 /** Σύγκριση υπολοίπων λογαριασμού με το Excel του λογιστηρίου για [from, to) ('YYYY-MM-DD') */
 export const compareApi = {

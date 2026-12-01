@@ -3,6 +3,7 @@
 //   #/voice              από τις Κινήσεις
 //   #/voice/acc/<id>     από λογαριασμό  (ο λογαριασμός προτείνεται αν δεν ειπωθεί)
 //   #/voice/cat/<id>     από κατηγορία   (η κατηγορία προτείνεται αν δεν ειπωθεί)
+//   …/d/<YYYY-MM-DD>     από τη γραμμή ημέρας: αυτή η ημερομηνία αν δεν ειπωθεί άλλη
 // Φωνή → κείμενο: η αναγνώριση ομιλίας του browser (el-GR) όπου υπάρχει· αλλιώς το μικρόφωνο του πληκτρολογίου.
 // Κείμενο → κινήσεις: Edge Function money-voice (Claude). ΤΙΠΟΤΑ δεν αποθηκεύεται χωρίς «Αποθήκευση».
 // Η χειροκίνητη φόρμα (#/entry) μένει διαθέσιμη από το κουμπί «Χειροκίνητα».
@@ -23,9 +24,12 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 export default {
   tab: 'txns',
-  async render(root, ctxType, ctxId) {
+  async render(root, ...segs) {
     await loadRefs();
-    const ctx = { account_id: ctxType === 'acc' ? ctxId : null, category_id: ctxType === 'cat' ? ctxId : null };
+    const [ctxType, ctxId] = ['acc', 'cat'].includes(segs[0]) ? segs : [];
+    const di = segs.indexOf('d');
+    const day = di >= 0 && /^\d{4}-\d{2}-\d{2}$/.test(segs[di + 1] || '') ? segs[di + 1] : null;
+    const ctx = { account_id: ctxType === 'acc' ? ctxId : null, category_id: ctxType === 'cat' ? ctxId : null, date: day };
     let items = [];
     let rec = null, listening = false, finalText = '';
 
@@ -39,10 +43,10 @@ export default {
       micBtn, status, ta,
       h('p', { class: 'muted small' }, 'Μπορείς να πεις πολλές κινήσεις μαζί. Λογαριασμό, κατηγορία και ημερομηνία («χθες») τα καταλαβαίνει μόνο του.'),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', onClick: () => { stopMic(); go('entry'); } }, 'Χειροκίνητα'),
+        h('button', { class: 'btn', onClick: () => { stopMic(); go(day ? `entry/date/${day}` : 'entry'); } }, 'Χειροκίνητα'),
         doneBtn));
     const reviewView = h('div', { class: 'voice-review', hidden: true });
-    const title = h('h1', {}, 'Νέα κίνηση');
+    const title = h('h1', {}, day ? `Νέα κίνηση · ${dmyDay(day)}` : 'Νέα κίνηση');
     put(root,
       h('header', { class: 'top' },
         h('button', { class: 'icon-btn ghost', 'aria-label': 'Πίσω', html: ICON.left, onClick: () => { stopMic(); back(); } }),
@@ -111,7 +115,7 @@ export default {
         h('div', { class: 'voice-list' }, items.map((it, i) => row(it, i))),
         bad ? h('p', { class: 'voice-warn' }, `${bad === 1 ? 'Μία κίνηση θέλει' : `${bad} κινήσεις θέλουν`} συμπλήρωση (κόκκινο).`) : null,
         h('div', { class: 'actions' },
-          h('button', { class: 'btn', onClick: () => { listenView.hidden = false; reviewView.hidden = true; title.textContent = 'Νέα κίνηση'; } }, 'Πίσω στο κείμενο'),
+          h('button', { class: 'btn', onClick: () => { listenView.hidden = false; reviewView.hidden = true; title.textContent = day ? `Νέα κίνηση · ${dmyDay(day)}` : 'Νέα κίνηση'; } }, 'Πίσω στο κείμενο'),
           h('button', { class: 'btn btn-primary grow', disabled: bad > 0 || !items.length, onClick: saveAll },
             items.length > 1 ? `Αποθήκευση (${items.length})` : 'Αποθήκευση')),
         items.length > 1 ? h('p', { class: 'muted small center' }, `Καθαρό: ${money(total)}`) : null);
@@ -130,7 +134,7 @@ export default {
           h('span', { class: it.kind === 'income' ? 'inc' : it.kind === 'expense' ? 'exp' : 'trf' }, it.amount ? money(it.amount) : '— €')),
         h('button', { class: 'icon-btn ghost', 'aria-label': 'Αφαίρεση', html: ICON.close, onClick: () => {
           items.splice(i, 1);
-          if (!items.length) { listenView.hidden = false; reviewView.hidden = true; title.textContent = 'Νέα κίνηση'; return; }
+          if (!items.length) { listenView.hidden = false; reviewView.hidden = true; title.textContent = day ? `Νέα κίνηση · ${dmyDay(day)}` : 'Νέα κίνηση'; return; }
           paintReview(); } }));
     }
 

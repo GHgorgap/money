@@ -8,7 +8,8 @@
 import { h, put, ICON, toast, guard, confirmBox } from '../core/ui.js';
 import { txns } from '../core/db.js';
 import { state, loadRefs, refreshRefs, isImportAccount, accountById, categoryById, mainCategories, subCategories, visibleAccounts } from '../core/store.js';
-import { money, plain, dmyLong, parseAmount } from '../core/format.js';
+import { money, plain, dmyLong, parseAmount, athensToIso } from '../core/format.js';
+import { todayIso, parts } from '../core/period.js';
 import { pickDateTime } from '../core/datepicker.js';
 import { go, back, leave } from '../core/router.js';
 import { logInfo } from '../core/log.js';
@@ -21,13 +22,15 @@ export default {
   tab: 'txns',
   async render(root, a, b) {
     await loadRefs();
-    const editId = a && a !== 'repeat' ? a : null;
+    const editId = a && a !== 'repeat' && a !== 'date' ? a : null;
+    const presetDay = a === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(b || '') ? b : null;   // #/entry/date/<YYYY-MM-DD>
     const repeatId = a === 'repeat' ? b : null;
 
     // Κατάσταση φόρμας
     const f = { kind: 'expense', occurred_at: new Date().toISOString(), account_id: localStorage.getItem(LAST_ACCOUNT),
                 to_account_id: null, category_id: null, amount: '', note: '' };
     if (!accountById(f.account_id)) f.account_id = null;
+    if (presetDay && presetDay !== todayIso()) { const p = parts(presetDay); f.occurred_at = athensToIso(p.y, p.m, p.d, 12, 0); }
     const sourceId = editId || repeatId;
     let origin = null;   // αρχική γραμμή λογιστηρίου (μόνο σε επεξεργασία αυτόματης εισαγωγής)
     if (sourceId) {

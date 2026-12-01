@@ -442,3 +442,4 @@ button, a, .pin-key, .menu-item, .row { touch-action: manipulation; }
 .import-banner .banner-main { display: block; padding: 2px 0; }
 .import-banner a.banner-warn { padding: 6px 0; font-size: 13.5px; }
 .import-banner a.banner-warn b { white-space: nowrap; }
+.day-head { cursor: pointer; touch-action: manipulation; } .day-head:active { filter: brightness(1.25); }
