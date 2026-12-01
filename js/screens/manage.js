@@ -14,6 +14,7 @@ const LISTS = [
   ['expense', 'Κατηγορίες εξόδων'], ['income', 'Κατηγορίες εσόδων'],
 ];
 let list = 'accounts';
+let ordering = false;   // λειτουργία «Σειρά»: βελάκια πάνω/κάτω αντί για άνοιγμα φόρμας
 
 export default {
   tab: 'more',
@@ -29,33 +30,74 @@ export default {
         h('button', { class: 'icon-btn ghost', 'aria-label': 'Πίσω', html: ICON.left, onClick: back }),
         h('h1', {}, 'Διαχείριση λιστών')),
       h('div', { class: 'manage-bar' }, select,
-        h('button', { class: 'btn btn-primary', onClick: () => openEdit(list, null) }, `+ ${addLabel}`)),
+        ordering ? null : h('button', { class: 'btn btn-primary', onClick: () => openEdit(list, null) }, `+ ${addLabel}`),
+        h('button', { class: `btn ${ordering ? 'btn-primary' : ''}`, onClick: () => { ordering = !ordering; refresh(); } },
+          ordering ? 'Τέλος σειράς' : 'Αλλαγή σειράς')),
       h('div', { class: 'scroll' },
-        h('p', { class: 'section-note' }, 'Πατήστε μια γραμμή για αλλαγή ονόματος, μετακίνηση, απόκρυψη ή διαγραφή.'),
+        h('p', { class: 'section-note' }, ordering
+          ? 'Με τα βελάκια μετακινείτε μια γραμμή πάνω ή κάτω. Κάθε αλλαγή αποθηκεύεται αμέσως.'
+          : 'Πατήστε μια γραμμή για αλλαγή ονόματος, μετακίνηση, απόκρυψη ή διαγραφή.'),
         list === 'accounts' ? r.groups.map((g) => {
-          const accs = r.accounts.filter((a) => a.group_id === g.id);
+          const accs = r.accounts.filter((a) => a.group_id === g.id).sort(bySort);
           return h('section', {}, h('div', { class: 'group-head' }, h('span', {}, g.name)),
-            accs.length ? accs.map((a) => row(a.name, a.is_hidden, () => openEdit('accounts', a), money(balanceOf(a.id))))
+            accs.length ? accs.map((a, i) => row(a.name, a.is_hidden, () => openEdit('accounts', a), money(balanceOf(a.id)), null, false,
+                { table: 'accounts', siblings: accs, i }))
               : h('p', { class: 'empty small' }, 'Κανένας λογαριασμός'));
         })
-        : list === 'groups' ? r.groups.map((g) => row(g.name, false, () => openEdit('groups', g),
-            `${r.accounts.filter((a) => a.group_id === g.id).length} λογ.`))
-        : mainCategories(list, true).flatMap((c) => [
-            row(plain(c.name), c.is_hidden, () => openEdit(list, c), null,
-              h('button', { class: 'icon-btn ghost', 'aria-label': 'Νέα υποκατηγορία', title: 'Νέα υποκατηγορία', html: ICON.plus,
-                onClick: (e) => { e.stopPropagation(); openEdit(list, null, c.id); } })),
-            ...subCategories(c.id, true).map((s) => row(plain(s.name), s.is_hidden, () => openEdit(list, s), null, null, true)),
-          ])));
+        : list === 'groups' ? r.groups.slice().sort(bySort).map((g, i, all) => row(g.name, false, () => openEdit('groups', g),
+            `${r.accounts.filter((a) => a.group_id === g.id).length} λογ.`, null, false, { table: 'account_groups', siblings: all, i }))
+        : mainCategories(list, true).flatMap((c, i, mains) => {
+            const subs = subCategories(c.id, true);
+            return [
+              row(plain(c.name), c.is_hidden, () => openEdit(list, c), null,
+                h('button', { class: 'icon-btn ghost', 'aria-label': 'Νέα υποκατηγορία', title: 'Νέα υποκατηγορία', html: ICON.plus,
+                  onClick: (e) => { e.stopPropagation(); openEdit(list, null, c.id); } }), false,
+                { table: 'categories', siblings: mains, i }),
+              ...subs.map((s, j) => row(plain(s.name), s.is_hidden, () => openEdit(list, s), null, null, true,
+                { table: 'categories', siblings: subs, i: j })),
+            ];
+          })));
   },
 };
 
-function row(name, hidden, onOpen, right = null, extra = null, sub = false) {
+const bySort = (a, b) => a.sort_order - b.sort_order;
+
+/** Γραμμή λίστας. ord = { table, siblings, i } για τα βελάκια σειράς. */
+function row(name, hidden, onOpen, right = null, extra = null, sub = false, ord = null) {
+  if (ordering && ord) {
+    const { table, siblings, i } = ord;
+    return h('div', { class: `acc-row ${sub ? 'sub' : ''} ${hidden ? 'is-hidden' : ''}` },
+      h('span', { class: 'grow' }, name),
+      h('button', { class: 'icon-btn ghost', 'aria-label': 'Πάνω', html: ICON.up, disabled: i === 0,
+        onClick: () => move(table, siblings, i, -1) }),
+      h('button', { class: 'icon-btn ghost', 'aria-label': 'Κάτω', html: ICON.down, disabled: i === siblings.length - 1,
+        onClick: () => move(table, siblings, i, 1) }));
+  }
   return h('div', { class: `acc-row clickable ${sub ? 'sub' : ''} ${hidden ? 'is-hidden' : ''}`, role: 'button', tabindex: '0',
     onClick: onOpen, onKeydown: (e) => { if (e.key === 'Enter') onOpen(); } },
     h('span', { class: 'grow' }, name, hidden ? h('span', { class: 'muted small' }, ' · κρυφό') : null),
     right ? h('span', { class: 'muted' }, right) : null,
     extra,
     h('span', { html: ICON.right, 'aria-hidden': 'true', class: 'muted' }));
+}
+
+/** Μετακίνηση μίας θέσης: ξαναριθμεί τα «αδέλφια» 1..n και στέλνει μόνο όσα άλλαξαν.
+ *  Η οθόνη αλλάζει αμέσως (τοπικά)· αν αποτύχει η αποθήκευση, ξαναφορτώνει από τη βάση. */
+let moving = false;
+async function move(table, siblings, i, dir) {
+  const j = i + dir;
+  if (moving || j < 0 || j >= siblings.length) return;
+  moving = true;
+  const order = siblings.slice();
+  [order[i], order[j]] = [order[j], order[i]];
+  const changed = [];
+  order.forEach((x, k) => { if (x.sort_order !== k + 1) { x.sort_order = k + 1; changed.push(x); } });   // x: αντικείμενο του state.refs
+  refresh();
+  const ok = await guard(() => Promise.all(changed.map((x) => refs.update(table, x.id, { sort_order: x.sort_order }))));
+  if (!ok) await refreshRefs();
+  else { logInfo('ui.manage', 'Αλλαγή σειράς', { table, id: siblings[i].id, dir, updated: changed.length }); await refreshRefs(); }
+  moving = false;
+  refresh();
 }
 
 const nextSort = (items) => items.reduce((m, x) => Math.max(m, x.sort_order || 0), 0) + 1;

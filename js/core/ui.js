@@ -84,6 +84,8 @@ export const ICON = {
   plus: svg('<path d="M12 5v14M5 12h14"/>', 'stroke-width="2.4"'),
   search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'),
   left: svg('<path d="M15 18l-6-6 6-6"/>'),
+  up: svg('<path d="M6 15l6-6 6 6"/>'),
+  down: svg('<path d="M6 9l6 6 6-6"/>'),
   right: svg('<path d="M9 18l6-6-6-6"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   eye: svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
