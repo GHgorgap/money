@@ -39,7 +39,7 @@ export default {
           h('button', { class: 'icon-btn ghost', 'aria-label': 'Επόμενο', html: ICON.right, onClick: () => shift(1) })),
         h('span', { class: 'icon-btn ghost', 'aria-hidden': 'true' })),
       tabs, totals, outboxBanner(), importBanner(), body,
-      h('button', { class: 'fab', 'aria-label': 'Νέα κίνηση', html: ICON.plus, onClick: () => go('voice') }));   // + → φωνή (η χειροκίνητη φόρμα από «Χειροκίνητα»)
+      fabs(''));
 
     async function load() {
       title.textContent = view === 'monthly' ? String(state.y) : `${MONTHS[state.m]} ${state.y}`;
@@ -86,6 +86,15 @@ function renderDaily(body, totals, list, offline) {
  *  endBalance: υπόλοιπο λογαριασμού στο τέλος της πιο πρόσφατης ημέρας της λίστας → σε κάθε ημέρα
  *  φαίνεται το υπόλοιπο στο τέλος της (υπολογίζεται προς τα πίσω από τις κινήσεις).
  *  Πάτημα στη γραμμή ημέρας → νέα κίνηση (φωνή) με αυτή την ημερομηνία· ctx = 'acc/<id>' | 'cat/<id>' για πρόταση. */
+// Δύο κουμπιά κάτω δεξιά: «+» → χειροκίνητη καταχώρηση, μικρόφωνο (από πάνω) → φωνητική.
+// ctx: '' ή 'acc/<id>' ή 'cat/<id>' ώστε να προεπιλέγεται ο λογαριασμός/κατηγορία.
+export function fabs(ctx = '') {
+  const tail = ctx ? `/${ctx}` : '';
+  return h('div', { class: 'fabs' },
+    h('button', { class: 'fab fab-mic', 'aria-label': 'Φωνητική καταχώρηση', html: ICON.mic, onClick: () => go(`voice${tail}`) }),
+    h('button', { class: 'fab', 'aria-label': 'Νέα κίνηση', html: ICON.plus, onClick: () => go(`entry${tail}`) }));
+}
+
 export function daySections(list, signFor = null, endBalance = null, ctx = '') {
   const days = new Map();
   const multiMonth = new Set(list.map((t) => { const p = athensParts(t.occurred_at); return p.y * 12 + p.m; })).size > 1;
@@ -102,7 +111,7 @@ export function daySections(list, signFor = null, endBalance = null, ctx = '') {
       if (running !== null) running -= s.net;
       return h('section', { class: 'day' },
         h('div', { class: 'day-head', role: 'button', title: 'Νέα κίνηση αυτή την ημέρα',
-          onClick: () => go(`voice/${ctx ? `${ctx}/` : ''}d/${p.y}-${String(p.m + 1).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`) },
+          onClick: () => go(`entry/${ctx ? `${ctx}/` : ''}d/${p.y}-${String(p.m + 1).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`) },
           h('span', { class: 'day-num' }, p.d),
           h('span', { class: `wd ${p.wd === 6 ? 'sat' : p.wd === 0 ? 'sun' : ''}` }, WEEKDAYS[p.wd]),
           multiMonth ? h('span', { class: 'day-my' }, `${String(p.m + 1).padStart(2, '0')}/${p.y}`) : null,

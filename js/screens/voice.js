@@ -6,7 +6,7 @@
 //   …/d/<YYYY-MM-DD>     από τη γραμμή ημέρας: αυτή η ημερομηνία αν δεν ειπωθεί άλλη
 // Φωνή → κείμενο: η αναγνώριση ομιλίας του browser (el-GR) όπου υπάρχει· αλλιώς το μικρόφωνο του πληκτρολογίου.
 // Κείμενο → κινήσεις: Edge Function money-voice (Claude). ΤΙΠΟΤΑ δεν αποθηκεύεται χωρίς «Αποθήκευση».
-// Η χειροκίνητη φόρμα (#/entry) μένει διαθέσιμη από το κουμπί «Χειροκίνητα».
+// Η χειροκίνητη φόρμα (#/entry) ανοίγει από το «+» και από το κουμπί «Χειροκίνητα» (κρατά λογαριασμό/κατηγορία/ημερομηνία).
 // =====================================================================
 import { h, put, ICON, toast, guard, confirmBox } from '../core/ui.js';
 import { txns, voiceApi } from '../core/db.js';
@@ -43,7 +43,7 @@ export default {
       micBtn, status, ta,
       h('p', { class: 'muted small' }, 'Μπορείς να πεις πολλές κινήσεις μαζί. Λογαριασμό, κατηγορία και ημερομηνία («χθες») τα καταλαβαίνει μόνο του.'),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', onClick: () => { stopMic(); go(day ? `entry/date/${day}` : 'entry'); } }, 'Χειροκίνητα'),
+        h('button', { class: 'btn', onClick: () => { stopMic(); go(['entry', ctxType ? `${ctxType}/${ctxId}` : '', day ? `d/${day}` : ''].filter(Boolean).join('/')); } }, 'Χειροκίνητα'),
         doneBtn));
     const reviewView = h('div', { class: 'voice-review', hidden: true });
     const title = h('h1', {}, day ? `Νέα κίνηση · ${dmyDay(day)}` : 'Νέα κίνηση');

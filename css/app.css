@@ -70,6 +70,10 @@ button { cursor: pointer; }
 .btn:disabled { opacity: .5; }
 .fab { z-index: 5; position: absolute; right: 16px; bottom: 16px; width: 58px; height: 58px; border: 0; border-radius: 29px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
 .fab svg { width: 26px; height: 26px; }
+.fabs { z-index: 5; position: absolute; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.fabs .fab { position: static; }
+.fab.fab-mic { width: 48px; height: 48px; border-radius: 24px; background: var(--card, #2a2a2e); color: var(--accent); border: 1px solid var(--accent); }
+.fab.fab-mic svg { width: 22px; height: 22px; }
 
 /* ---- Καταχώρηση ---- */
 .kind-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 16px 6px; }
@@ -184,7 +188,7 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
   .row-cat { width: 150px; font-size: 12px; }
   .row-note { font-size: 15px; } .row-sub { font-size: 12px; }
   .scroll { padding-bottom: 24px; }
-  .fab { bottom: 24px; right: 24px; }
+  .fab, .fabs { bottom: 24px; right: 24px; }
   .toast { bottom: 32px; }
   .row:hover, .menu-item:hover { background: var(--bg2); }
 }

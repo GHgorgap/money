@@ -11,7 +11,7 @@ import { txns, stats } from '../core/db.js';
 import { loadRefs, categoryById, accountById, subCategories, balanceOf } from '../core/store.js';
 import { money, plain } from '../core/format.js';
 import { back, refresh, go } from '../core/router.js';
-import { daySections, signedSums, sums, totalsBar } from './transactions.js';
+import { fabs, daySections, signedSums, sums, totalsBar } from './transactions.js';
 import { logInfo } from '../core/log.js';
 import { monthChart } from '../core/chart.js';
 import { current, isoRange, setPeriod, addDays, dmyDay, todayIso } from '../core/period.js';
@@ -53,7 +53,7 @@ const screen = {
         ? h('button', { class: 'compare-link', onClick: () => go(`compare/${id}`) }, 'Σύγκριση με λογιστήριο ›') : null,
       totals, chart.el, body,
       // + → φωνή, με αυτόν τον λογαριασμό/κατηγορία ως πρόταση όταν δεν ειπωθεί άλλος
-      h('button', { class: 'fab', 'aria-label': 'Νέα κίνηση', html: ICON.plus, onClick: () => go(`voice/${isAcc ? 'acc' : 'cat'}/${id}`) }));
+      fabs(`${isAcc ? 'acc' : 'cat'}/${id}`));
 
     const p = current();
     chart.show(p);

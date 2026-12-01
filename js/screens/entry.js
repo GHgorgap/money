@@ -20,16 +20,24 @@ const KIND_LABEL = { income: 'Έσοδο', expense: 'Έξοδο', transfer: 'Μ�
 
 export default {
   tab: 'txns',
-  async render(root, a, b) {
+  async render(root, ...args) {
     await loadRefs();
-    const editId = a && a !== 'repeat' && a !== 'date' ? a : null;
-    const presetDay = a === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(b || '') ? b : null;   // #/entry/date/<YYYY-MM-DD>
+    const [a, b] = args;
+    const PRESET = new Set(['date', 'd', 'acc', 'cat']);
+    const editId = a && a !== 'repeat' && !PRESET.has(a) ? a : null;
     const repeatId = a === 'repeat' ? b : null;
+    // Προεπιλογές νέας κίνησης: #/entry[/acc|cat/<id>][/d/<YYYY-MM-DD>]  (και το παλιό #/entry/date/<YYYY-MM-DD>)
+    const opt = {};
+    if (!editId && !repeatId) for (let i = 0; i + 1 < args.length; i += 2) opt[args[i] === 'date' ? 'd' : args[i]] = args[i + 1];
+    const presetDay = /^\d{4}-\d{2}-\d{2}$/.test(opt.d || '') ? opt.d : null;
 
     // Κατάσταση φόρμας
     const f = { kind: 'expense', occurred_at: new Date().toISOString(), account_id: localStorage.getItem(LAST_ACCOUNT),
                 to_account_id: null, category_id: null, amount: '', note: '' };
+    if (opt.acc && accountById(opt.acc)) f.account_id = opt.acc;
     if (!accountById(f.account_id)) f.account_id = null;
+    const presetCat = opt.cat ? categoryById(opt.cat) : null;
+    if (presetCat) { f.category_id = presetCat.id; f.kind = presetCat.kind === 'income' ? 'income' : 'expense'; }
     if (presetDay && presetDay !== todayIso()) { const p = parts(presetDay); f.occurred_at = athensToIso(p.y, p.m, p.d, 12, 0); }
     const sourceId = editId || repeatId;
     let origin = null;   // αρχική γραμμή λογιστηρίου (μόνο σε επεξεργασία αυτόματης εισαγωγής)
@@ -41,7 +49,7 @@ export default {
       if (editId) f.occurred_at = t.occurred_at;
     }
 
-    let picker = editId ? null : (f.account_id ? 'category' : 'account');  // τι δείχνει το πλέγμα
+    let picker = editId ? null : (!f.account_id ? 'account' : f.category_id ? null : 'category');  // τι δείχνει το πλέγμα
     let pickParent = null;     // για υποκατηγορίες
     let showHidden = false;
 
