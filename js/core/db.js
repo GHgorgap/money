@@ -34,6 +34,9 @@ function friendly(error) {
   const m = error?.message || '';
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Δεν υπάρχει σύνδεση με τον server';
   if (error?.code === '42501') return 'Δεν έχεις πρόσβαση (δεν είσαι μέλος ή έληξε η σύνδεση)';
+  if (error?.code === '23503') return 'Χρησιμοποιείται σε κινήσεις ή άλλες εγγραφές, οπότε δεν μπορεί να σβηστεί. Κάντε το απόκρυψη.';
+  if (error?.code === '23505') return 'Υπάρχει ήδη με αυτό το όνομα';
+  if (error?.code === '23514' && /name_check/.test(m)) return 'Το όνομα δεν μπορεί να είναι κενό';
   if (error?.code === 'PGRST106' || /schema must be one of/i.test(m)) return 'Το σχήμα «money» δεν είναι ενεργό στο Data API του Supabase';
   return m || 'Άγνωστο σφάλμα';
 }
@@ -97,6 +100,20 @@ export const refs = {
       ]);
       return { groups, accounts, categories, balances };
     });
+  },
+  // Διαχείριση λιστών (ομάδες, λογαριασμοί, κατηγορίες). Η βάση εμποδίζει διαγραφή όταν υπάρχουν κινήσεις.
+  async create(table, row) {
+    const data = await run(`db.refs.create.${table}`, sb.from(table).insert(row).select('id').single());
+    logInfo('db.refs', 'Νέα εγγραφή', { table, id: data.id, name: row.name });
+    return data;
+  },
+  async update(table, id, patch) {
+    await run(`db.refs.update.${table}`, sb.from(table).update(patch).eq('id', id));
+    logInfo('db.refs', 'Αλλαγή', { table, id, fields: Object.keys(patch) });
+  },
+  async remove(table, id) {
+    await run(`db.refs.remove.${table}`, sb.from(table).delete().eq('id', id));
+    logInfo('db.refs', 'Διαγραφή', { table, id });
   },
   async setHidden(table, id, hidden) {
     await run(`db.refs.hide.${table}`, sb.from(table).update({ is_hidden: hidden }).eq('id', id));

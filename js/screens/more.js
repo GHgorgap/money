@@ -1,14 +1,12 @@
-// more.js — «Περισσότερα»: ειδοποιήσεις, κρυφές κατηγορίες, μεταφορά από Money Manager, logs, αποσύνδεση.
+// more.js — «Περισσότερα»: ειδοποιήσεις, διαχείριση λιστών, μεταφορά από Money Manager, logs, αποσύνδεση.
 import { h, put, ICON, guard, toast, confirmBox } from '../core/ui.js';
-import { auth, refs, outbox, pushApi, backupApi } from '../core/db.js';
+import { auth, outbox, pushApi, backupApi } from '../core/db.js';
 import { pushState, enablePush, disablePush } from '../core/push.js';
 import { pinEnabled, setPin, removePin, PIN_LENGTH, pinPad } from '../core/lock.js';
-import { loadRefs, refreshRefs, mainCategories, subCategories } from '../core/store.js';
-import { plain, dmyLong } from '../core/format.js';
+import { loadRefs } from '../core/store.js';
+import { dmyLong } from '../core/format.js';
 import { go, refresh } from '../core/router.js';
 import { CONFIG } from '../config.js';
-
-let catKind = 'expense';
 
 export default {
   tab: 'more',
@@ -24,16 +22,11 @@ export default {
         backupBlock(),
         section('Εργαλεία'),
         h('div', { class: 'menu' },
+          menuItem('Διαχείριση λιστών', 'Λογαριασμοί, ομάδες, κατηγορίες και υποκατηγορίες', () => go('manage')),
           menuItem('Μεταφορά από Money Manager', 'Excel export → όλο το ιστορικό', () => go('import')),
           menuItem('Logs', 'Σφάλματα και ενέργειες της εφαρμογής', () => go('logs')),
           pending ? menuItem(`Αποστολή εκκρεμών (${pending})`, 'Κινήσεις που έγιναν χωρίς internet', async () => {
             await guard(() => outbox.flush(), 'Στάλθηκαν'); refresh(); }) : null),
-
-        section('Κατηγορίες — εμφάνιση / απόκρυψη'),
-        h('div', { class: 'seg' },
-          h('button', { class: catKind === 'expense' ? 'on' : '', onClick: () => { catKind = 'expense'; refresh(); } }, 'Έξοδα'),
-          h('button', { class: catKind === 'income' ? 'on' : '', onClick: () => { catKind = 'income'; refresh(); } }, 'Έσοδα')),
-        mainCategories(catKind, true).flatMap((c) => [catRow(c, false), ...subCategories(c.id, true).map((s) => catRow(s, true))]),
 
         section('Λογαριασμός'),
         h('div', { class: 'menu' },
@@ -50,13 +43,6 @@ function menuItem(title, sub, onClick) {
   return h('button', { class: 'menu-item', onClick },
     h('span', { class: 'grow' }, h('b', {}, title), sub ? h('span', { class: 'row-sub' }, sub) : null),
     h('span', { html: ICON.right, 'aria-hidden': 'true' }));
-}
-
-function catRow(c, isSub) {
-  return h('div', { class: `acc-row ${isSub ? 'sub' : ''} ${c.is_hidden ? 'is-hidden' : ''}` },
-    h('span', { class: 'grow' }, plain(c.name)),
-    h('button', { class: 'icon-btn ghost', 'aria-label': c.is_hidden ? 'Εμφάνιση' : 'Απόκρυψη', html: c.is_hidden ? ICON.eyeOff : ICON.eye,
-      onClick: async () => { await guard(() => refs.setHidden('categories', c.id, !c.is_hidden)); await refreshRefs(); refresh(); } }));
 }
 
 /** Ειδοποιήσεις (push) σε αυτή τη συσκευή: κατάσταση + ενεργοποίηση/δοκιμή/απενεργοποίηση */
