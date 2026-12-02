@@ -188,6 +188,17 @@ export const txns = {
     return run('db.txns.remove', sb.rpc('delete_transaction', { p_id: id }));
   },
   async restore(id) { return run('db.txns.restore', sb.rpc('restore_transaction', { p_id: id })); },
+  /** Διαγραμμένες κινήσεις (κρυφές, όχι σβησμένες), οι πιο πρόσφατα διαγραμμένες πρώτες */
+  async deleted() {
+    const PAGE = 1000, all = [];
+    for (let off = 0; off < 20000; off += PAGE) {
+      const rows = await run('db.txns.deleted', sb.from('transactions').select(`${TXN_COLS},deleted_at`)
+        .not('deleted_at', 'is', null).order('deleted_at', { ascending: false }).order('id').range(off, off + PAGE - 1));
+      all.push(...rows);
+      if (rows.length < PAGE) break;
+    }
+    return all;
+  },
 };
 
 // ---------------------------------------------------------------------
