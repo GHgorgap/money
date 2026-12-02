@@ -312,6 +312,39 @@ export const voiceApi = {
   async parse(text, ctx = {}) { return fn('money-voice', { text, account_id: ctx.account_id || null, category_id: ctx.category_id || null, default_date: ctx.date || null }); },
 };
 /** Σύγκριση υπολοίπων λογαριασμού με το Excel του λογιστηρίου για [from, to) ('YYYY-MM-DD') */
+/** Ονόματα λογαριασμών του λογιστηρίου: νέα (ερώτηση αντιστοίχισης) και δηλωμένα (aliases) */
+export const sheetLabels = {
+  async pending() {
+    return run('db.labels.pending', sb.from('sheet_labels').select('label,n_rows,last_day,suggested_tab,first_seen_at')
+      .eq('status', 'pending').order('first_seen_at'));
+  },
+  /** action: 'map' (accountId) | 'new' (name, groupId) | 'ignore' */
+  async resolve(label, action, { accountId = null, name = null, groupId = null } = {}) {
+    const r = await run('db.labels.resolve', sb.rpc('sheet_label_resolve',
+      { p_label: label, p_action: action, p_account_id: accountId, p_name: name, p_group_id: groupId }));
+    logInfo('db.labels', 'Απάντηση νέου ονόματος λογιστηρίου', { label, action, account: r?.account_id ?? null });
+    return r;
+  },
+  /** Συγχρονισμός τώρα (μόνο για τον χρήστη) — επιστρέφει το αποτέλεσμα του sheet_sync */
+  async syncNow() {
+    const r = await fn('money-sheet', { action: 'sync_me' });
+    const res = r?.results?.[0] ?? null;
+    logInfo('db.labels', 'Συγχρονισμός τώρα', { created: res?.created, pending: res?.pending });
+    return res;
+  },
+  async aliases(accountId) {
+    return run('db.aliases.list', sb.from('account_aliases').select('id,alias').eq('account_id', accountId).order('created_at'));
+  },
+  async addAlias(accountId, alias) {
+    await run('db.aliases.add', sb.from('account_aliases').insert({ account_id: accountId, alias }));
+    logInfo('db.aliases', 'Νέο όνομα λογιστηρίου', { accountId, alias });
+  },
+  async removeAlias(id) {
+    await run('db.aliases.remove', sb.from('account_aliases').delete().eq('id', id));
+    logInfo('db.aliases', 'Αφαίρεση ονόματος λογιστηρίου', { id });
+  },
+};
+
 export const compareApi = {
   async account(accountId, from, to) { return fn('money-sheet', { action: 'compare', account_id: accountId, from, to }); },
 };

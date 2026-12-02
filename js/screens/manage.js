@@ -3,7 +3,7 @@
 // Διαγραφή: η βάση την εμποδίζει όταν υπάρχουν κινήσεις (FK RESTRICT) → φιλικό μήνυμα «κάντε απόκρυψη».
 // Οι λογαριασμοί του λογιστηρίου συνδέονται με ξεχωριστά ψευδώνυμα (account_aliases), άρα η μετονομασία δεν τους επηρεάζει.
 import { h, put, ICON, guard, confirmBox } from '../core/ui.js';
-import { refs } from '../core/db.js';
+import { refs, sheetLabels } from '../core/db.js';
 import { state, loadRefs, refreshRefs, mainCategories, subCategories, balanceOf } from '../core/store.js';
 import { plain, money } from '../core/format.js';
 import { back, refresh } from '../core/router.js';
@@ -109,7 +109,7 @@ function openEdit(kind, item, presetParent = null) {
   const table = isCat ? 'categories' : kind === 'groups' ? 'account_groups' : 'accounts';
   const nameIn = h('input', { type: 'text', value: item ? item.name : '', placeholder: 'Όνομα', maxlength: '60', 'aria-label': 'Όνομα' });
   const fields = [field('Όνομα', nameIn)];
-  let groupSel = null, parentSel = null, totalsChk = null, hiddenChk = null;
+  let groupSel = null, parentSel = null, totalsChk = null, hiddenChk = null, syncChk = null, tabIn = null;
 
   if (kind === 'accounts') {
     groupSel = h('select', { 'aria-label': 'Ομάδα' }, r.groups.map((g) =>
@@ -132,8 +132,40 @@ function openEdit(kind, item, presetParent = null) {
     hiddenChk = h('input', { type: 'checkbox', checked: item.is_hidden });
     fields.push(h('label', { class: 'check' }, hiddenChk, h('span', {}, 'Κρυφό (δεν εμφανίζεται στις επιλογές)')));
   }
-  if (kind === 'accounts' && item?.auto_import) {
-    fields.push(h('p', { class: 'muted small' }, 'Έρχεται από το λογιστήριο. Η αλλαγή ονόματος δεν επηρεάζει τον συγχρονισμό.'));
+  if (kind === 'accounts') fields.push(sheetBlock());
+
+  // Λογιστήριο: συγχρονισμός, καρτέλα Sheet, ονόματα με τα οποία εμφανίζεται (aliases — αποθηκεύονται αμέσως)
+  function sheetBlock() {
+    syncChk = h('input', { type: 'checkbox', checked: !!item?.auto_import });
+    tabIn = h('input', { type: 'text', value: item?.sheet_tab || '', placeholder: 'π.χ. ΑΤΟΜΙΚΗ', maxlength: '60', 'aria-label': 'Καρτέλα στο Sheet' });
+    const list = h('div', { class: 'alias-list' });
+    const addIn = h('input', { type: 'text', placeholder: 'Όνομα όπως γράφεται στο λογιστήριο', maxlength: '60', 'aria-label': 'Νέο όνομα λογιστηρίου' });
+    const load = async () => {
+      if (!item) return;
+      try {
+        const al = await sheetLabels.aliases(item.id);
+        put(list, al.length ? al.map((a) => h('div', { class: 'alias-row' }, h('span', { class: 'grow' }, a.alias),
+          h('button', { class: 'icon-btn ghost', 'aria-label': `Αφαίρεση ${a.alias}`, html: ICON.close,
+            onClick: async () => { if (await guard(() => sheetLabels.removeAlias(a.id), 'Αφαιρέθηκε')) load(); } })))
+          : h('p', { class: 'muted small' }, 'Κανένα όνομα ακόμα.'));
+      } catch (e) { put(list, h('p', { class: 'muted small' }, e.message)); }
+    };
+    const add = async () => {
+      const v = addIn.value.trim();
+      if (!v) { addIn.focus(); return; }
+      if (await guard(() => sheetLabels.addAlias(item.id, v), 'Προστέθηκε')) { addIn.value = ''; load(); }
+    };
+    load();
+    return h('div', { class: 'sheet-block' },
+      h('div', { class: 'sheet-block-head' }, 'Λογιστήριο'),
+      h('label', { class: 'check' }, syncChk, h('span', {}, 'Οι κινήσεις του έρχονται από το λογιστήριο')),
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Καρτέλα στο Sheet'), tabIn),
+      item ? [
+        h('p', { class: 'muted small' }, 'Ονόματα με τα οποία γράφεται στο λογιστήριο (αλλάζουν αμέσως):'),
+        list,
+        h('div', { class: 'alias-add' }, addIn, h('button', { class: 'btn', onClick: add }, 'Προσθήκη')),
+      ] : h('p', { class: 'muted small' }, 'Τα ονόματα του λογιστηρίου προστίθενται αφού αποθηκευτεί ο λογαριασμός.'),
+      item?.auto_import ? h('p', { class: 'muted small' }, 'Η αλλαγή του ονόματος του λογαριασμού δεν επηρεάζει τον συγχρονισμό.') : null);
   }
 
   const title = item ? 'Αλλαγή' : kind === 'accounts' ? 'Νέος λογαριασμός' : kind === 'groups' ? 'Νέα ομάδα'
@@ -144,7 +176,10 @@ function openEdit(kind, item, presetParent = null) {
     const name = nameIn.value.trim();
     if (!name) { nameIn.focus(); return; }
     const row = { name };
-    if (kind === 'accounts') { row.group_id = groupSel.value; row.include_in_totals = totalsChk.checked; }
+    if (kind === 'accounts') {
+      row.group_id = groupSel.value; row.include_in_totals = totalsChk.checked;
+      row.auto_import = syncChk.checked; row.sheet_tab = tabIn.value.trim() || null;
+    }
     if (isCat) { row.parent_id = parentSel.value || null; }
     if (hiddenChk) row.is_hidden = hiddenChk.checked;
     let ok;

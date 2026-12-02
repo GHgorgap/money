@@ -459,3 +459,10 @@ button, a, .pin-key, .menu-item, .row { touch-action: manipulation; }
 .manage-edit .modal-actions { flex-wrap: wrap; }
 .manage-edit .manage-del { order: 3; width: 100%; margin-top: 6px; }
 .icon-btn:disabled { opacity: .25; }
+
+.sheet-block { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.sheet-block-head { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+.alias-row { display: flex; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--line); }
+.alias-add { display: flex; gap: 8px; margin-top: 8px; }
+.alias-add input { flex: 1; min-width: 0; height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font-size: 16px; }
+.manage-edit .field input[type=text] { min-width: 0; }

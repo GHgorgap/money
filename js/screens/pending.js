@@ -3,8 +3,8 @@
 // Κάθε απάντηση καταχωρεί αμέσως την κίνηση και «μαθαίνει» τον πληρωτή,
 // ώστε την επόμενη φορά να μπει αυτόματα.
 // =====================================================================
-import { h, put, ICON, guard } from '../core/ui.js';
-import { imports } from '../core/db.js';
+import { h, put, ICON, guard, toast } from '../core/ui.js';
+import { imports, sheetLabels } from '../core/db.js';
 import { state, loadRefs, refreshRefs, accountById, mainCategories, subCategories } from '../core/store.js';
 import { money, plain, dmy } from '../core/format.js';
 import { back, refresh } from '../core/router.js';
@@ -24,8 +24,12 @@ export default {
 
     try {
       const seenAt = await imports.seenAt();
-      const [pending, recent] = await Promise.all([imports.pending(), imports.recent(seenAt)]);
+      const [pending, recent, labels] = await Promise.all([imports.pending(), imports.recent(seenAt), sheetLabels.pending().catch(() => [])]);
       put(body,
+        labels.length ? [
+          h('div', { class: 'group-head warn' }, h('span', {}, labels.length === 1 ? 'Νέος λογαριασμός στο λογιστήριο' : `Νέοι λογαριασμοί στο λογιστήριο (${labels.length})`)),
+          labels.map(labelCard),
+        ] : null,
         pending.length ? [
           h('div', { class: 'group-head warn' }, h('span', {}, `Θέλουν απόφαση (${pending.length})`)),
           pending.map(pendingCard),
@@ -39,6 +43,61 @@ export default {
     }
   },
 };
+
+/** Νέο όνομα λογαριασμού στο λογιστήριο: αντιστοίχιση σε υπάρχοντα · νέος λογαριασμός · αγνόηση.
+ *  Μετά την αντιστοίχιση τρέχει αμέσως συγχρονισμός, ώστε να περάσουν οι κινήσεις του. */
+function labelCard(l) {
+  const r = state.refs;
+  const groups = r.groups.slice().sort((a, b) => a.sort_order - b.sort_order);
+  const choice = h('select', { class: 'field-val', 'aria-label': 'Τι να γίνει' },
+    h('option', { value: '' }, '— Διαλέξτε —'),
+    groups.map((g) => {
+      const accs = r.accounts.filter((a) => a.group_id === g.id && !a.is_hidden);
+      return accs.length ? h('optgroup', { label: `Αντιστοίχιση: ${g.name}` }, accs.map((a) => h('option', { value: a.id }, a.name))) : null;
+    }),
+    h('optgroup', { label: 'Άλλο' },
+      h('option', { value: '__new' }, '+ Νέος λογαριασμός'),
+      h('option', { value: '__ignore' }, 'Αγνόησέ το (να μη διαβάζεται)')));
+  const nameIn = h('input', { type: 'text', class: 'field-val', value: l.label, maxlength: '60', 'aria-label': 'Όνομα νέου λογαριασμού' });
+  const groupSel = h('select', { class: 'field-val', 'aria-label': 'Ομάδα' }, groups.map((g) => h('option', { value: g.id }, g.name)));
+  const newBox = h('div', { hidden: true },
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Όνομα'), nameIn),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Ομάδα'), groupSel));
+  const hint = h('p', { class: 'muted small' });
+  choice.addEventListener('change', () => {
+    newBox.hidden = choice.value !== '__new';
+    hint.textContent = choice.value === '__ignore' ? 'Δεν θα ξαναρωτήσει και οι κινήσεις του δεν θα περνάνε στην εφαρμογή.'
+      : choice.value ? 'Από εδώ και πέρα οι κινήσεις του θα έρχονται αυτόματα από το λογιστήριο.' : '';
+  });
+  const save = async () => {
+    const v = choice.value;
+    if (!v) { choice.focus(); return; }
+    const action = v === '__ignore' ? 'ignore' : v === '__new' ? 'new' : 'map';
+    if (action === 'new' && !nameIn.value.trim()) { nameIn.focus(); return; }
+    const ok = await guard(() => sheetLabels.resolve(l.label, action,
+      { accountId: action === 'map' ? v : null, name: nameIn.value.trim(), groupId: groupSel.value }),
+      action === 'ignore' ? 'Δεν θα ξαναρωτήσει' : 'Αντιστοιχίστηκε');
+    if (ok === undefined) return;
+    if (action !== 'ignore') {
+      toast('Φέρνω τις κινήσεις του από το λογιστήριο…', 'info', 6000);
+      const res = await guard(() => sheetLabels.syncNow());
+      if (res && res !== true) {
+        const got = (res.created ?? 0) + (res.merged ?? 0);
+        toast(got || res.pending ? `Πέρασαν ${got} κινήσεις${res.pending ? ` · ${res.pending} θέλουν απόφαση` : ''}` : 'Δεν υπήρχαν νέες κινήσεις', 'ok', 4000);
+      }
+    }
+    await refreshRefs().catch(() => {}); refresh();
+  };
+  return h('div', { class: 'pending-card' },
+    h('div', { class: 'pc-head' }, h('span', { class: 'grow' }, h('b', {}, l.label))),
+    h('div', { class: 'row-sub' }, l.n_rows
+      ? `${l.n_rows} ${l.n_rows === 1 ? 'κίνηση' : 'κινήσεις'}${l.last_day ? ` · τελευταία ${dmy(l.last_day)}` : ''}`
+      : 'Εμφανίζεται στον πίνακα υπολοίπων'),
+    h('p', { class: 'pc-q' }, 'Βρήκα στο λογιστήριο λογαριασμό που δεν υπάρχει στην εφαρμογή. Τι να κάνω;'),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Επιλογή'), choice),
+    newBox, hint,
+    h('div', { class: 'actions' }, h('button', { class: 'btn btn-primary grow', onClick: save }, 'Αποθήκευση')));
+}
 
 /** Μία εκκρεμότητα: τι ήρθε από το λογιστήριο, η ερώτηση, και οι επιλογές */
 function pendingCard(it) {

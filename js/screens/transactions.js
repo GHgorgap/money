@@ -183,15 +183,16 @@ function importBanner() {
     const warns = [
       last?.stale ? h('span', { class: 'banner-warn' }, `⚠ Καμία νέα κίνηση από το λογιστήριο εδώ και ${last.stale_days} ημέρες`) : null,
     ].filter(Boolean);
-    if (!st || (!st.new_count && !st.pending && !warns.length)) return;
+    if (!st || (!st.new_count && !st.pending && !st.labels && !warns.length)) return;
     const parts = [];
+    if (st.labels) parts.push(st.labels === 1 ? 'Νέος λογαριασμός στο λογιστήριο' : `${st.labels} νέοι λογαριασμοί στο λογιστήριο`);
     if (st.new_count) parts.push(`Μπήκαν ${st.new_count} νέες εγγραφές από το λογιστήριο`);
     if (st.pending) parts.push(`${st.pending} θέλουν απόφαση`);
     put(el, h('span', { class: 'dot' }),
       h('span', { class: 'grow' },
         parts.length ? h('a', { class: 'banner-main', href: '#/pending' }, parts.join(' · '), h('b', {}, ' Δες ›')) : null,
         warns));
-    el.classList.toggle('has-pending', !!st.pending || warns.length > 0);
+    el.classList.toggle('has-pending', !!st.pending || !!st.labels || warns.length > 0);
     el.hidden = false;
   }).catch(() => {});
   return el;
