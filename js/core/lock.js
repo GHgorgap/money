@@ -1,5 +1,5 @@
 // =====================================================================
-// lock.js — Κλείδωμα εφαρμογής με PIN 6 ψηφίων (ανά συσκευή).
+// lock.js — Κλείδωμα εφαρμογής με PIN 4 ή 6 ψηφίων (επιλογή χρήστη, ανά συσκευή).
 //   * Ζητείται σε κάθε άνοιγμα και κάθε φορά που επιστρέφεις (εκτός αν έλειψες < GRACE_MS).
 //   * Το PIN κρατιέται μόνο ως PBKDF2 hash στη συσκευή. PIN_MAX_FAILS λάθη στη σειρά → αποσύνδεση.
 //   * Face ID ΔΕΝ χρησιμοποιείται: σε web εφαρμογή το iOS βγάζει πάντα παράθυρο «Use Passkey»
@@ -13,7 +13,7 @@ import { logInfo, logWarn } from './log.js';
 const KEY = 'money.lock';
 const PIN_KEY = 'money.lock.pin';
 const GRACE_MS = 15_000;
-const PIN_LEN = 6, PIN_MAX_FAILS = 5, PIN_ITER = 150_000;
+const PIN_LENGTHS = [4, 6], PIN_MAX_FAILS = 5, PIN_ITER = 150_000;
 const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
 const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -25,12 +25,14 @@ async function pinHash(pin, salt) {
   return toB64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PIN_ITER }, key, 256));
 }
 export const pinEnabled = () => !!savedPin()?.hash;
-export const PIN_LENGTH = PIN_LEN;
+export { PIN_LENGTHS };
+/** Μήκος του αποθηκευμένου PIN (τα παλιά, πριν την επιλογή, ήταν 6) */
+export const pinLength = () => savedPin()?.len || 6;
 export async function setPin(pin) {
-  if (!new RegExp(`^\\d{${PIN_LEN}}$`).test(pin)) throw new Error(`Το PIN πρέπει να έχει ${PIN_LEN} ψηφία`);
+  if (!PIN_LENGTHS.includes(pin.length) || !/^\d+$/.test(pin)) throw new Error('Το PIN πρέπει να έχει 4 ή 6 ψηφία');
   const salt = rnd(16);
-  localStorage.setItem(PIN_KEY, JSON.stringify({ salt: toB64(salt), hash: await pinHash(pin, salt), fails: 0 }));
-  logInfo('ui.lock', 'Ορισμός PIN');
+  localStorage.setItem(PIN_KEY, JSON.stringify({ salt: toB64(salt), hash: await pinHash(pin, salt), fails: 0, len: pin.length }));
+  logInfo('ui.lock', 'Ορισμός PIN', { len: pin.length });
 }
 export function removePin() { localStorage.removeItem(PIN_KEY); logInfo('ui.lock', 'Αφαίρεση PIN'); }
 /** Έλεγχος PIN → 'ok' | 'wrong' | 'locked' (πάρα πολλά λάθη) */
@@ -50,15 +52,15 @@ try { localStorage.removeItem(KEY); } catch { /* */ }
 
 /** Αριθμητικό πληκτρολόγιο PIN στην οθόνη (το iPhone δεν ανοίγει πληκτρολόγιο μόνο του στο άνοιγμα).
  *  onComplete(pin) → true αν δεχτήκαμε το PIN (αλλιώς καθαρίζει και περιμένει ξανά). */
-export function pinPad(onComplete) {
+export function pinPad(onComplete, len = pinLength()) {
   let val = '';
   const dots = h('div', { class: 'pin-dots', 'aria-label': 'PIN' });
-  const paint = () => dots.replaceChildren(...Array.from({ length: PIN_LEN }, (_, i) => h('span', { class: i < val.length ? 'on' : '' })));
+  const paint = () => dots.replaceChildren(...Array.from({ length: len }, (_, i) => h('span', { class: i < val.length ? 'on' : '' })));
   const press = async (d) => {
     if (d === 'del') val = val.slice(0, -1);
-    else if (val.length < PIN_LEN) val += d;
+    else if (val.length < len) val += d;
     paint();
-    if (val.length === PIN_LEN) { const v = val; val = ''; const ok = await onComplete(v); if (!ok) paint(); }
+    if (val.length === len) { const v = val; val = ''; const ok = await onComplete(v); if (!ok) paint(); }
   };
   const key = (label, d, cls = '') => h('button', { type: 'button', class: `pin-key ${cls}`, 'aria-label': d === 'del' ? 'Διαγραφή' : label, onClick: () => press(d) }, label);
   paint();

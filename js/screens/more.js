@@ -2,7 +2,7 @@
 import { h, put, ICON, guard, toast, confirmBox } from '../core/ui.js';
 import { auth, outbox, pushApi, backupApi } from '../core/db.js';
 import { pushState, enablePush, disablePush } from '../core/push.js';
-import { pinEnabled, setPin, removePin, PIN_LENGTH, pinPad } from '../core/lock.js';
+import { pinEnabled, setPin, removePin, pinLength, PIN_LENGTHS, pinPad } from '../core/lock.js';
 import { loadRefs } from '../core/store.js';
 import { dmyLong } from '../core/format.js';
 import { go, refresh } from '../core/router.js';
@@ -114,11 +114,11 @@ function lockBlock() {
     const pin = pinEnabled();
     put(box,
       section('Κλείδωμα με PIN', pin ? 'Ενεργό' : 'Ανενεργό', pin),
-      h('p', { class: 'section-note' }, pin ? `Ζητείται σε κάθε άνοιγμα της εφαρμογής σε αυτή τη συσκευή.`
-        : `Ορίστε PIN ${PIN_LENGTH} ψηφίων για να κλειδώνει η εφαρμογή σε αυτή τη συσκευή.`),
+      h('p', { class: 'section-note' }, pin ? `PIN ${pinLength()} ψηφίων. Ζητείται σε κάθε άνοιγμα της εφαρμογής σε αυτή τη συσκευή.`
+        : 'Ορίστε PIN 4 ή 6 ψηφίων για να κλειδώνει η εφαρμογή σε αυτή τη συσκευή.'),
       menuItem(pin ? 'Αλλαγή PIN' : 'Ορισμός PIN', null, async () => {
-        const a = await askPin('Νέο PIN'); if (!a) return;
-        const b = await askPin('Ξανά το ίδιο PIN'); if (!b) return;
+        const a = await askPin('Νέο PIN', pin ? pinLength() : 4, true); if (!a) return;
+        const b = await askPin('Ξανά το ίδιο PIN', a.length); if (!b) return;
         if (a !== b) { toast('Τα δύο PIN δεν ταιριάζουν', 'error'); return; }
         await guard(() => setPin(a), 'Το PIN ορίστηκε'); paint(); }),
       pin ? menuItem('Αφαίρεση PIN', null, () => { removePin(); toast('Το PIN αφαιρέθηκε', 'ok'); paint(); }) : null);
@@ -128,13 +128,20 @@ function lockBlock() {
 }
 
 /** Παράθυρο εισαγωγής PIN (πληκτρολόγιο στην οθόνη) → string ή null */
-function askPin(title) {
+/** Εισαγωγή PIN. choose=true: λίστα επιλογής «4 / 6 ψηφία» πάνω από το πληκτρολόγιο. */
+function askPin(title, len, choose = false) {
   return new Promise((resolve) => {
     const close = (v) => { wrap.remove(); resolve(v); };
+    const padBox = h('div', {});
+    const drawPad = (n) => put(padBox, pinPad(async (v) => { close(v); return true; }, n));
+    const lenSel = choose ? h('select', { class: 'pin-len', 'aria-label': 'Ψηφία PIN',
+      onChange: (e) => drawPad(Number(e.target.value)) },
+      PIN_LENGTHS.map((n) => h('option', { value: String(n), selected: n === len }, `${n} ψηφία`))) : null;
+    drawPad(len);
     const wrap = h('div', { class: 'modal-wrap', onClick: (e) => e.target === wrap && close(null) },
       h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' },
         h('p', { class: 'center' }, h('b', {}, title)),
-        pinPad(async (v) => { close(v); return true; }),
+        lenSel, padBox,
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn', onClick: () => close(null) }, 'Άκυρο'))));
     document.body.append(wrap);
   });
