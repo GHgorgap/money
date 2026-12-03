@@ -149,11 +149,13 @@ export default {
           } }));
       } else if (pickParent) {
         const subs = subCategories(pickParent.id, showHidden);
-        items = [{ label: `Όλη η ${plain(pickParent.name)}`, pick: () => choose(pickParent) },
-                 ...subs.map((s) => ({ label: plain(s.name), hidden: s.is_hidden, pick: () => choose(s) }))];
+        // Η κύρια κατηγορία έχει ήδη επιλεγεί με το πρώτο πάτημα· εδώ μόνο αν θες υποκατηγορία
+        items = [{ label: `✓ Μόνο ${plain(pickParent.name)}`, on: f.category_id === pickParent.id, pick: () => choose(pickParent) },
+                 ...subs.map((s) => ({ label: plain(s.name), hidden: s.is_hidden, on: f.category_id === s.id, pick: () => choose(s) }))];
       } else {
         items = mainCategories(f.kind, showHidden).map((c) => ({ label: plain(c.name), hidden: c.is_hidden, pick: () => {
-          if (subCategories(c.id, showHidden).length) { pickParent = c; paintPicker(); } else choose(c);
+          // Με υποκατηγορίες: η κύρια επιλέγεται αμέσως (αρκεί αυτό) και ανοίγουν οι υποκατηγορίες προαιρετικά
+          if (subCategories(c.id, showHidden).length) { f.category_id = c.id; pickParent = c; paint(); } else choose(c);
         } }));
       }
       put(grid, 
@@ -163,7 +165,7 @@ export default {
           h('button', { class: `chip ${showHidden ? 'on' : ''}`, onClick: () => { showHidden = !showHidden; paintPicker(); } }, 'Κρυφές'),
           h('button', { class: 'icon-btn ghost', 'aria-label': 'Κλείσιμο', html: ICON.close, onClick: () => { picker = null; paintPicker(); markNext(); } })),
         h('div', { class: 'grid3' }, items.map((it) =>
-          h('button', { class: `cell ${it.hidden ? 'is-hidden' : ''}`, onClick: it.pick }, it.label))));
+          h('button', { class: `cell ${it.hidden ? 'is-hidden' : ''} ${it.on ? 'on' : ''}`, onClick: it.pick }, it.label))));
     }
 
     function choose(c) { f.category_id = c.id; picker = null; pickParent = null; paint(); amountIn.focus(); }

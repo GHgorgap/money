@@ -97,6 +97,7 @@ button { cursor: pointer; }
          flex: 1; min-height: 0; align-content: start; }
 .cell { min-height: 54px; padding: 6px; border: 0; background: var(--card); font-size: 14px; line-height: 1.2; }
 .cell:active { background: var(--line2); }
+.cell.on { color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
 .cell.is-hidden, .is-hidden { opacity: .5; }
 
 /* ---- Λογαριασμοί / λίστες ρυθμίσεων (πυκνές) ---- */
