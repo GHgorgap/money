@@ -356,6 +356,11 @@ export const sheetLabels = {
   },
 };
 
+/** Τελευταίο υπόλοιπο λογιστηρίου ανά λογαριασμό (νυχτερινή ανάγνωση) + υπόλοιπο εφαρμογής εκείνη τη στιγμή */
+export const sheetBalancesApi = {
+  async latest() { return run('db.sheet_balances', sb.rpc('sheet_balances')); },
+};
+
 export const compareApi = {
   async account(accountId, from, to) { return fn('money-sheet', { action: 'compare', account_id: accountId, from, to }); },
 };
