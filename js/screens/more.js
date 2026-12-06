@@ -22,6 +22,7 @@ export default {
         backupBlock(),
         section('Εργαλεία'),
         h('div', { class: 'menu' },
+          menuItem('Βιωσιμότητα', 'Πόσο αντέχει το σπίτι χωρίς έσοδα', () => go('crisis')),
           menuItem('Διαγραμμένες κινήσεις', 'Αναζήτηση και επαναφορά', () => go('deleted')),
           menuItem('Διαχείριση λιστών', 'Λογαριασμοί, ομάδες, κατηγορίες και υποκατηγορίες', () => go('manage')),
           menuItem('Μεταφορά από Money Manager', 'Excel export → όλο το ιστορικό', () => go('import')),

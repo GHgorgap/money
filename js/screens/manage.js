@@ -8,6 +8,7 @@ import { state, loadRefs, refreshRefs, mainCategories, subCategories, balanceOf 
 import { plain, money } from '../core/format.js';
 import { back, refresh } from '../core/router.js';
 import { logInfo } from '../core/log.js';
+import { TIERS, ACC_TIERS } from '../core/crisis.js';
 
 const LISTS = [
   ['accounts', 'Λογαριασμοί'], ['groups', 'Ομάδες λογαριασμών'],
@@ -109,7 +110,7 @@ function openEdit(kind, item, presetParent = null) {
   const table = isCat ? 'categories' : kind === 'groups' ? 'account_groups' : 'accounts';
   const nameIn = h('input', { type: 'text', value: item ? item.name : '', placeholder: 'Όνομα', maxlength: '60', 'aria-label': 'Όνομα' });
   const fields = [field('Όνομα', nameIn)];
-  let groupSel = null, parentSel = null, totalsChk = null, hiddenChk = null, syncChk = null, tabIn = null;
+  let groupSel = null, parentSel = null, totalsChk = null, hiddenChk = null, syncChk = null, tabIn = null, crisisSel = null;
 
   if (kind === 'accounts') {
     groupSel = h('select', { 'aria-label': 'Ομάδα' }, r.groups.map((g) =>
@@ -127,6 +128,19 @@ function openEdit(kind, item, presetParent = null) {
         h('option', { value: c.id, selected: current === c.id }, plain(c.name))));
     fields.push(field('Υπάγεται σε', parentSel));
     if (hasSubs) fields.push(h('p', { class: 'muted small' }, 'Έχει υποκατηγορίες, οπότε μένει κύρια κατηγορία.'));
+  }
+  // «Σε κρίση» (οθόνη Βιωσιμότητα): κατηγορίες εξόδων και λογαριασμοί
+  if (kind === 'expense') {
+    const isSub = !!(item ? item.parent_id : presetParent);
+    crisisSel = h('select', { 'aria-label': 'Σε κρίση' },
+      isSub ? h('option', { value: '', selected: !item?.crisis }, 'Όπως η κύρια') : null,
+      TIERS.map(([k, l]) => h('option', { value: k, selected: item?.crisis ? item.crisis === k : !isSub && k === 'reducible' }, l)));
+    fields.push(field('Σε κρίση', crisisSel));
+  }
+  if (kind === 'accounts') {
+    crisisSel = h('select', { 'aria-label': 'Σε κρίση' },
+      ACC_TIERS.map(([k, l]) => h('option', { value: k, selected: (item?.crisis || 'liquid') === k }, l)));
+    fields.push(field('Σε κρίση', crisisSel));
   }
   if (item && kind !== 'groups') {
     hiddenChk = h('input', { type: 'checkbox', checked: item.is_hidden });
@@ -181,6 +195,7 @@ function openEdit(kind, item, presetParent = null) {
       row.auto_import = syncChk.checked; row.sheet_tab = tabIn.value.trim() || null;
     }
     if (isCat) { row.parent_id = parentSel.value || null; }
+    if (crisisSel) row.crisis = kind === 'accounts' ? (crisisSel.value === 'liquid' ? null : crisisSel.value) : (crisisSel.value || null);
     if (hiddenChk) row.is_hidden = hiddenChk.checked;
     let ok;
     if (item) {

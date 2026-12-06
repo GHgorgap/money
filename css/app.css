@@ -483,3 +483,33 @@ button, a, .pin-key, .menu-item, .row { touch-action: manipulation; }
 .acc-amts { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
 .acc-sheet { font-size: 12px; color: var(--muted); opacity: .85; padding-top: 2px; cursor: pointer; }
 .acc-sheet.off { color: #f0a040; opacity: 1; font-weight: 600; }
+
+/* Βιωσιμότητα */
+.crisis-hero { text-align: center; padding: 14px 16px 18px; }
+.crisis-select, .crisis-tier-sel { height: 38px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font-size: 15px; }
+.crisis-select { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+.crisis-tier-sel { flex: 0 0 auto; max-width: 42%; font-size: 14px; }
+.crisis-big { font-size: 44px; font-weight: 700; line-height: 1.1; color: var(--accent); }
+.crisis-sub { font-size: 14px; margin-top: 4px; }
+.crisis-bars { padding: 4px 16px 8px; }
+.crisis-bar-row { padding: 8px 0; }
+.crisis-bar-head { display: flex; gap: 10px; align-items: baseline; font-size: 15px; margin-bottom: 6px; }
+.crisis-bar { display: flex; height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.crisis-bar span { display: block; height: 100%; }
+.crisis-bar span.second { opacity: .35; }
+.crisis-chart-box { padding: 4px 12px 10px; }
+.crisis-chart { width: 100%; height: auto; display: block; }
+.crisis-chart .grid { stroke: var(--line); stroke-width: 1; }
+.crisis-chart .lim { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; }
+.crisis-chart .ax { fill: var(--muted); font-size: 12px; }
+.crisis-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; padding: 4px 4px 0; }
+.crisis-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+details.crisis-tier { border-bottom: 1px solid var(--line); }
+details.crisis-tier summary { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 16px; cursor: pointer; list-style: none; }
+details.crisis-tier summary::-webkit-details-marker { display: none; }
+details.crisis-tier[open] summary { background: var(--card); }
+.crisis-cat { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 16px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.crisis-cat-amt { white-space: nowrap; }
+.crisis-num { width: 96px; height: 38px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font-size: 16px; text-align: right; }
+.crisis-comment { padding: 0 16px 24px; line-height: 1.5; }
+.crisis-comment p { margin: 8px 0; }

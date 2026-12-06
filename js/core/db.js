@@ -94,8 +94,8 @@ export const refs = {
     return cached('refs', 'db.refs', async () => {
       const [groups, accounts, categories, balances] = await Promise.all([
         run('db.refs.groups', sb.from('account_groups').select('id,name,sort_order').order('sort_order')),
-        run('db.refs.accounts', sb.from('accounts').select('id,name,group_id,sort_order,is_hidden,include_in_totals,auto_import,sheet_tab').order('sort_order')),
-        run('db.refs.categories', sb.from('categories').select('id,kind,name,parent_id,sort_order,is_hidden').order('sort_order')),
+        run('db.refs.accounts', sb.from('accounts').select('id,name,group_id,sort_order,is_hidden,include_in_totals,auto_import,sheet_tab,crisis').order('sort_order')),
+        run('db.refs.categories', sb.from('categories').select('id,kind,name,parent_id,sort_order,is_hidden,crisis').order('sort_order')),
         run('db.refs.balances', sb.from('v_account_balances').select('account_id,balance')),
       ]);
       return { groups, accounts, categories, balances };
@@ -359,6 +359,21 @@ export const sheetLabels = {
 /** Τελευταίο υπόλοιπο λογιστηρίου ανά λογαριασμό (νυχτερινή ανάγνωση) + υπόλοιπο εφαρμογής εκείνη τη στιγμή */
 export const sheetBalancesApi = {
   async latest() { return run('db.sheet_balances', sb.rpc('sheet_balances')); },
+};
+
+/** Βιωσιμότητα: μέσα μηνιαία έξοδα ανά κατηγορία, ρυθμίσεις οθόνης, σχόλιο Claude */
+export const crisisApi = {
+  async spend(months) { return run('db.crisis.spend', sb.rpc('crisis_spend', { p_months: months })); },
+  async settings() {
+    const rows = await run('db.crisis.settings', sb.from('user_settings').select('crisis').limit(1));
+    return rows[0]?.crisis || {};
+  },
+  async saveSettings(crisis) {
+    const uid = (await sb.auth.getSession()).data.session?.user?.id;
+    await run('db.crisis.save', sb.from('user_settings').update({ crisis }).eq('owner_id', uid));
+    logInfo('db.crisis', 'Ρυθμίσεις βιωσιμότητας', crisis);
+  },
+  async comment(summary) { return fn('money-insight', { summary }); },
 };
 
 export const compareApi = {
