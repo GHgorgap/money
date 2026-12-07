@@ -62,8 +62,14 @@ export function parseAmount(text) {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
 }
 
-/** Αφαιρεί emoji από ονόματα κατηγοριών για καθαρή εμφάνιση στη λίστα */
-export const plain = (s) => String(s ?? '').replace(/[\p{Extended_Pictographic}️]/gu, '').trim();
+/** Όνομα για εμφάνιση: κρατά τα emoji και βάζει κενό ανάμεσα σε κείμενο και emoji («Coffee☕️» → «Coffee ☕️»).
+ *  Δεν σπάει σύνθετα emoji (ZWJ), γιατί προσθέτει κενό μόνο δίπλα σε γράμμα/αριθμό. */
+export const plain = (s) => String(s ?? '')
+  .replace(/([\p{L}\p{N}])(\p{Extended_Pictographic})/gu, '$1 $2')
+  .replace(/(\p{Extended_Pictographic}\uFE0F?)([\p{L}\p{N}])/gu, '$1 $2')
+  .replace(/\s+/g, ' ').trim();
+/** Όνομα χωρίς emoji (για σύγκριση/αναζήτηση) */
+export const bare = (s) => String(s ?? '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim();
 
 // ---------------------------------------------------------------------
 // Ημερομηνίες: ΠΑΝΤΑ dd/mm/yyyy (κανόνας για όλες τις εφαρμογές). Μία πηγή για όλη την εφαρμογή.
