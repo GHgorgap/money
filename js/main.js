@@ -3,12 +3,13 @@
 // =====================================================================
 import { CONFIG } from './config.js';
 import { h, put, ICON, toast } from './core/ui.js';
-import { auth, outbox } from './core/db.js';
+import { auth, outbox, cacheCleanup } from './core/db.js';
 import { route, start, go } from './core/router.js';
 import { logInfo, logError, logWarn } from './core/log.js';
 import { lockNow, watchBackground } from './core/lock.js';
 import { fitViewport } from './core/viewport.js';
 fitViewport();
+cacheCleanup();   // σβήνει παλιά αντίγραφα που γέμιζαν τον χώρο του Safari (καθυστέρηση)
 import { renderLogin } from './screens/login.js';
 import transactions from './screens/transactions.js';
 import entry from './screens/entry.js';

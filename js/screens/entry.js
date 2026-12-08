@@ -6,7 +6,7 @@
 // #/entry/repeat/<id> → νέα κίνηση γεμάτη από παλιά, με σημερινή ημερομηνία
 // =====================================================================
 import { h, put, ICON, toast, guard, confirmBox } from '../core/ui.js';
-import { txns } from '../core/db.js';
+import { txns, notesApi } from '../core/db.js';
 import { state, loadRefs, refreshRefs, isImportAccount, accountById, categoryById, mainCategories, subCategories, visibleAccounts } from '../core/store.js';
 import { money, plain, dmyLong, parseAmount, athensToIso } from '../core/format.js';
 import { todayIso, parts } from '../core/period.js';
@@ -67,7 +67,37 @@ export default {
     const amountIn = h('input', { type: 'text', inputmode: 'decimal', placeholder: '0', value: f.amount, 'aria-label': 'Ποσό',
       onInput: () => { f.amount = amountIn.value; markNext(); } });
     const noteIn = h('input', { type: 'text', placeholder: 'Σημείωση', value: f.note, 'aria-label': 'Σημείωση', autocomplete: 'off',
-      onInput: () => { f.note = noteIn.value; } });
+      onInput: () => { f.note = noteIn.value; suggest(); },
+      onFocus: () => suggest(),
+      onBlur: () => setTimeout(() => { suggBox.hidden = true; }, 200),
+      onKeydown: (e) => { if (e.key === 'Enter' || e.key === 'Escape') suggBox.hidden = true; } });
+    // Προτάσεις από παλιές σημειώσεις: φορτώνονται μία φορά, το ψάξιμο γίνεται τοπικά (χωρίς καθυστέρηση στο πληκτρολόγιο)
+    const suggBox = h('div', { class: 'note-sugg', role: 'listbox', 'aria-label': 'Προτάσεις σημειώσεων', hidden: true });
+    let suggList = [];
+    const loadSugg = (kind) => notesApi.suggestions(kind).then((l) => { if (f.kind === kind) { suggList = prepSugg(l); suggest(); } })
+      .catch(() => { suggList = []; });
+    function suggest() {
+      const q = normText(noteIn.value);
+      if (q.length < 2 || document.activeElement !== noteIn) { suggBox.hidden = true; return; }
+      const hits = rankSugg(suggList, q, 5);
+      put(suggBox, hits.map((sg) => h('button', { class: 'note-sugg-item', role: 'option', type: 'button',
+        onPointerdown: (e) => e.preventDefault(),   // να μη χαθεί η εστίαση πριν το πάτημα
+        onClick: () => pickSugg(sg) },
+        h('span', { class: 'grow' }, sg.note),
+        sg.cat && !f.category_id && f.kind !== 'transfer' ? h('span', { class: 'muted small' }, plain(sg.cat.name)) : null)));
+      suggBox.hidden = !hits.length;
+    }
+    function pickSugg(sg) {
+      noteIn.value = sg.note; f.note = sg.note; suggBox.hidden = true;
+      // κενή κατηγορία → η συνηθισμένη κατηγορία αυτής της σημείωσης (ποτέ δεν αλλάζει κατηγορία που διάλεξε ο χρήστης)
+      if (!f.category_id && f.kind !== 'transfer' && sg.cat && !sg.cat.is_hidden) {
+        f.category_id = sg.cat.id;
+        if (picker === 'category') picker = null;
+        paint();
+      }
+      logInfo('ui.entry', 'Πρόταση σημείωσης', { n: sg.n, withCategory: !!sg.cat });
+      noteIn.blur();
+    }
     const toRow = field('Προς', toBtn);
     const catRow = field('Κατηγορία', catBtn);
     const accRow = field('Λογαριασμός', accBtn);
@@ -89,7 +119,7 @@ export default {
       h('div', { class: 'fields' },
         field('Ημερομηνία', dateIn),
         accRow, toRow, catRow, amountRow,
-        field('Σημείωση', noteIn)),
+        field('Σημείωση', noteIn), suggBox),
       h('div', { class: 'actions' },
         editId ? h('button', { class: 'btn btn-danger', 'aria-label': 'Διαγραφή', html: ICON.trash, onClick: onDelete }) : null,
         save),
@@ -99,6 +129,8 @@ export default {
     if (!editId && f.account_id && !f.category_id && f.kind !== 'transfer') openPicker('category');
 
     // ---- Σχεδίαση ----
+    loadSugg(f.kind);
+
     function paint() {
       put(kindBar, ...['income', 'expense', 'transfer'].map((k) =>
         h('button', { class: `kind ${k} ${f.kind === k ? 'on' : ''}`, onClick: () => setKind(k) }, KIND_LABEL[k])));
@@ -128,6 +160,7 @@ export default {
     function setKind(k) {
       if (k === f.kind) return;
       f.kind = k;
+      loadSugg(k);
       if (k === 'transfer' || categoryById(f.category_id)?.kind !== k) f.category_id = null;
       if (k !== 'transfer') f.to_account_id = null;
       picker = k === 'transfer' ? 'to' : 'category';
@@ -191,6 +224,7 @@ export default {
       save.disabled = false;
       if (r === undefined) return;                       // σφάλμα: μένουμε στη φόρμα
       logInfo('ui.entry', editId ? 'Αλλαγή' : 'Νέα', { kind: f.kind, amount });
+      if (payload.note) notesApi.forget();               // να εμφανίζεται και η νέα σημείωση στις προτάσεις
       await refreshRefs().catch(() => {});
       leave();                                           // πίσω στη λίστα από όπου ήρθες (κρατά φίλτρο/περίοδο)
     }
@@ -204,4 +238,28 @@ export default {
 
 function field(label, control, suffix = null) {
   return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), control, suffix);
+}
+
+// ---------------------------------------------------------------------
+// Προτάσεις σημειώσεων: κατάταξη (συχνότητα × πόσο πρόσφατη · πρώτα όσες ξεκινούν με αυτό που γράφεις)
+// ---------------------------------------------------------------------
+const normText = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function prepSugg(list) {
+  const now = Date.now();
+  return list.map((x) => {
+    const days = (now - Date.parse(x.last_at)) / 86_400_000;
+    const w = days <= 365 ? 1 : days <= 3 * 365 ? 0.35 : 0.12;
+    return { note: x.note, n: Number(x.n), k: normText(x.note), score: Number(x.n) * w, cat: x.category_id ? categoryById(x.category_id) : null };
+  });
+}
+export function rankSugg(list, q, max = 5) {
+  const out = [];
+  for (const s of list) {
+    if (s.k === q) continue;
+    const i = s.k.indexOf(q);
+    if (i < 0) continue;
+    const atWord = i === 0 || /[\s/·,.-]/.test(s.k[i - 1]);
+    out.push({ ...s, rank: s.score * (i === 0 ? 4 : atWord ? 2 : 1) });
+  }
+  return out.sort((a, b) => b.rank - a.rank).slice(0, max);
 }

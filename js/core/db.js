@@ -19,8 +19,13 @@ const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY
 // Βοηθητικά
 // ---------------------------------------------------------------------
 /** Ενιαίος χειρισμός σφαλμάτων: log + ελληνικό μήνυμα προς τον χρήστη */
+// Κλήσεις πιο αργές από αυτό γράφονται στα logs (για να βλέπουμε από πού έρχεται η καθυστέρηση)
+const SLOW_MS = 800;
 async function run(source, promise) {
+  const t0 = performance.now();
   const { data, error } = await promise;
+  const ms = Math.round(performance.now() - t0);
+  if (ms >= SLOW_MS) logWarn('db.slow', 'Αργή κλήση', { source, ms, rows: Array.isArray(data) ? data.length : undefined });
   if (error) {
     logError(source, error);
     const e = new Error(friendly(error));
@@ -41,9 +46,70 @@ function friendly(error) {
   return m || 'Άγνωστο σφάλμα';
 }
 
+// ---------------------------------------------------------------------
+// Αντίγραφα για χρήση χωρίς σύνδεση (localStorage, ~5 MB στο Safari).
+//   Κρατάμε μόνο λίγα και πρόσφατα: τους τελευταίους MAX_MONTHS μήνες που ανοίχτηκαν + λίστες/αναφορές.
+//   Διαγράμματα στατιστικών (ser.*) δεν αποθηκεύονται. Αν γεμίσει ο χώρος: σβήνονται τα παλιότερα και ξαναδοκιμάζει.
+// ---------------------------------------------------------------------
+const CACHE_PREFIX = 'money.cache.';
+const CACHE_IDX = 'money.cache.__idx';     // { key: τελευταία χρήση (ms) }
+const MAX_MONTHS = 6;
+const NO_CACHE = /^ser\./;
+let cacheWarned = false;
+let cacheTick = 0;   // αύξων για σωστή σειρά «πιο πρόσφατο» όταν γράφονται πολλά στο ίδιο ms
+const cacheNow = () => Date.now() * 1000 + (cacheTick++ % 1000);
+
+const cacheIdx = {
+  read() { try { return JSON.parse(localStorage.getItem(CACHE_IDX) || '{}'); } catch { return {}; } },
+  write(idx) { try { localStorage.setItem(CACHE_IDX, JSON.stringify(idx)); } catch { /* μικρό, αγνοούμε */ } },
+};
+function cacheEvict(idx, keepKey, all = false) {
+  // σβήνει μήνες πέρα από τους MAX_MONTHS πιο πρόσφατους· με all=true και τα υπόλοιπα παλιότερα (εκτός από keepKey)
+  const byAge = Object.entries(idx).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  const months = byAge.filter((k) => k.startsWith('month.'));
+  const drop = new Set(months.slice(MAX_MONTHS));
+  if (all) byAge.slice(Math.ceil(byAge.length / 2)).forEach((k) => drop.add(k));
+  drop.delete(keepKey);
+  for (const k of drop) { try { localStorage.removeItem(CACHE_PREFIX + k); } catch { /* ok */ } delete idx[k]; }
+  return drop.size;
+}
+/** Μία φορά ανά εκκίνηση: σβήνει διαγράμματα και ό,τι αντίγραφο δεν είναι στο ευρετήριο (από παλιές εκδόσεις) */
+export function cacheCleanup() {
+  let removed = 0;
+  try {
+    const idx = cacheIdx.read();
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const full = localStorage.key(i);
+      if (!full || !full.startsWith(CACHE_PREFIX) || full === CACHE_IDX) continue;
+      const k = full.slice(CACHE_PREFIX.length);
+      if (NO_CACHE.test(k) || !(k in idx)) { localStorage.removeItem(full); removed++; }
+    }
+    removed += cacheEvict(idx);
+    cacheIdx.write(idx);
+  } catch (e) { logWarn('db.cache', 'Καθάρισμα αντιγράφων', { error: e.message }); return; }
+  if (removed) logInfo('db.cache', 'Καθάρισμα αντιγράφων', { removed });
+}
+
 const cache = {
-  get(key) { try { return JSON.parse(localStorage.getItem(`money.cache.${key}`)); } catch { return null; } },
-  set(key, value) { try { localStorage.setItem(`money.cache.${key}`, JSON.stringify(value)); } catch (e) { logWarn('db.cache', 'Αποτυχία cache', { key }); } },
+  get(key) { try { return JSON.parse(localStorage.getItem(CACHE_PREFIX + key)); } catch { return null; } },
+  set(key, value) {
+    if (NO_CACHE.test(key)) return;
+    const idx = cacheIdx.read();
+    idx[key] = cacheNow();
+    const text = JSON.stringify(value);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        localStorage.setItem(CACHE_PREFIX + key, text);
+        cacheEvict(idx, key);
+        cacheIdx.write(idx);
+        return;
+      } catch {
+        cacheEvict(idx, key, true);   // γεμάτο: σβήσε τα μισά παλιότερα και ξαναδοκίμασε μία φορά
+      }
+    }
+    delete idx[key]; cacheIdx.write(idx);
+    if (!cacheWarned) { cacheWarned = true; logWarn('db.cache', 'Αποτυχία cache', { key, kb: Math.round(text.length / 1024) }); }
+  },
 };
 
 /** Διάβασμα με cache: online → φέρνει και αποθηκεύει, offline/σφάλμα δικτύου → από cache */
@@ -374,6 +440,19 @@ export const crisisApi = {
     logInfo('db.crisis', 'Ρυθμίσεις βιωσιμότητας', crisis);
   },
   async comment(summary) { return fn('money-insight', { summary }); },
+};
+
+/** Προτάσεις σημειώσεων (συχνές σημειώσεις + συνηθισμένη κατηγορία). Μία κλήση ανά είδος, κρατιέται 10' στη μνήμη. */
+const noteMem = new Map();
+export const notesApi = {
+  async suggestions(kind) {
+    const m = noteMem.get(kind);
+    if (m && Date.now() - m.at < 600_000) return m.list;
+    const list = await run('db.notes.suggestions', sb.rpc('note_suggestions', { p_kind: kind, p_limit: 600 }));
+    noteMem.set(kind, { at: Date.now(), list });
+    return list;
+  },
+  forget() { noteMem.clear(); },
 };
 
 export const compareApi = {

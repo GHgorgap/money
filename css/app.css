@@ -513,3 +513,10 @@ details.crisis-tier[open] summary { background: var(--card); }
 .crisis-num { width: 96px; height: 38px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font-size: 16px; text-align: right; }
 .crisis-comment { padding: 0 16px 24px; line-height: 1.5; }
 .crisis-comment p { margin: 8px 0; }
+
+/* Προτάσεις σημειώσεων κάτω από το πεδίο */
+.note-sugg { margin: 0 0 4px; border: 1px solid var(--line2); border-radius: 12px; background: var(--card); overflow: hidden; }
+.note-sugg-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; border: 0;
+  border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font-size: 16px; text-align: left; }
+.note-sugg-item:last-child { border-bottom: 0; }
+.note-sugg-item:active { background: var(--line2); }
