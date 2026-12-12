@@ -15,7 +15,6 @@ import { go, back, leave } from '../core/router.js';
 import { logInfo } from '../core/log.js';
 import { deleteWithUndo } from '../core/actions.js';
 
-const LAST_ACCOUNT = 'money.lastAccount';
 const KIND_LABEL = { income: 'Έσοδο', expense: 'Έξοδο', transfer: 'Μεταφορά' };
 
 export default {
@@ -32,7 +31,9 @@ export default {
     const presetDay = /^\d{4}-\d{2}-\d{2}$/.test(opt.d || '') ? opt.d : null;
 
     // Κατάσταση φόρμας
-    const f = { kind: 'expense', occurred_at: new Date().toISOString(), account_id: localStorage.getItem(LAST_ACCOUNT),
+    // Νέα κίνηση: ΧΩΡΙΣ προεπιλεγμένο λογαριασμό (ο «τελευταίος» έφερνε λάθη) — ανοίγει κατευθείαν η επιλογή λογαριασμού.
+    // Εξαίρεση: όταν ανοίγει από την οθόνη ενός λογαριασμού (#/entry/acc/<id>) ή «επανάληψη» κίνησης.
+    const f = { kind: 'expense', occurred_at: new Date().toISOString(), account_id: null,
                 to_account_id: null, category_id: null, amount: '', note: '' };
     if (opt.acc && accountById(opt.acc)) f.account_id = opt.acc;
     if (!accountById(f.account_id)) f.account_id = null;
@@ -176,7 +177,7 @@ export default {
       if (picker === 'account' || picker === 'to') {
         items = visibleAccounts(showHidden).filter((a) => picker !== 'to' || a.id !== f.account_id)
           .map((a) => ({ label: a.name, hidden: a.is_hidden, pick: () => {
-            if (picker === 'account') { f.account_id = a.id; localStorage.setItem(LAST_ACCOUNT, a.id); picker = f.kind === 'transfer' ? 'to' : 'category'; }
+            if (picker === 'account') { f.account_id = a.id; picker = f.kind === 'transfer' ? 'to' : 'category'; }
             else { f.to_account_id = a.id; picker = null; amountIn.focus(); }
             paint();
           } }));
@@ -242,24 +243,50 @@ function field(label, control, suffix = null) {
 
 // ---------------------------------------------------------------------
 // Προτάσεις σημειώσεων: κατάταξη (συχνότητα × πόσο πρόσφατη · πρώτα όσες ξεκινούν με αυτό που γράφεις)
+// Η αναζήτηση αγνοεί πεζά/κεφαλαία, τόνους/διαλυτικά, τελικό ς, σειρά λέξεων, και ταιριάζει
+// ελληνικά με greeklish/λατινικά (π.χ. «kafes» → «Καφές», «παπαδ» → «Papadakis»).
 // ---------------------------------------------------------------------
-const normText = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+export const normText = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/ς/g, 'σ').replace(/\s+/g, ' ').trim();
+const GR2LAT = { α: 'a', β: 'v', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'i', θ: 'th', ι: 'i', κ: 'k', λ: 'l', μ: 'm', ν: 'n',
+  ξ: 'x', ο: 'o', π: 'p', ρ: 'r', σ: 's', τ: 't', υ: 'i', φ: 'f', χ: 'x', ψ: 'ps', ω: 'o' };
+/** «Φωνητικός» σκελετός σε λατινικά: ίδιος για «Καφές», «kafes», «KAFES», «cafes» */
+export const latKey = (n) => n.replace(/ου/g, 'u').replace(/[α-ω]/g, (c) => GR2LAT[c] ?? c)
+  .replace(/8/g, 'th').replace(/ou/g, 'u').replace(/sh/g, 's').replace(/ch|kh/g, 'x').replace(/h/g, 'x').replace(/ks/g, 'x').replace(/c(?=[eiy])/g, 's')
+  .replace(/c/g, 'k').replace(/q/g, 'k').replace(/b/g, 'v').replace(/y/g, 'i').replace(/w/g, 'o').replace(/(.)\1/g, '$1');
 function prepSugg(list) {
   const now = Date.now();
   return list.map((x) => {
     const days = (now - Date.parse(x.last_at)) / 86_400_000;
     const w = days <= 365 ? 1 : days <= 3 * 365 ? 0.35 : 0.12;
-    return { note: x.note, n: Number(x.n), k: normText(x.note), score: Number(x.n) * w, cat: x.category_id ? categoryById(x.category_id) : null };
+    const k = normText(x.note);
+    return { note: x.note, n: Number(x.n), k, l: latKey(k), score: Number(x.n) * w, cat: x.category_id ? categoryById(x.category_id) : null };
   });
 }
+/** Θέση ταιριάσματος λέξης-ερωτήματος: πρώτα στο κανονικό κείμενο, μετά στον λατινικό σκελετό */
+function hit(s, tok) {
+  let i = s.k.indexOf(tok);
+  if (i >= 0) return { i, word: i === 0 || s.k[i - 1] === ' ' || /[/·,.-]/.test(s.k[i - 1]) };
+  const lt = latKey(tok);
+  if (lt.length < 2) return null;
+  i = s.l.indexOf(lt);
+  if (i < 0) return null;
+  return { i, word: i === 0 || /[\s/·,.-]/.test(s.l[i - 1]), fuzzy: true };
+}
 export function rankSugg(list, q, max = 5) {
+  const toks = normText(q).split(' ').filter(Boolean);
+  if (!toks.length) return [];
+  const qn = toks.join(' ');
   const out = [];
   for (const s of list) {
-    if (s.k === q) continue;
-    const i = s.k.indexOf(q);
-    if (i < 0) continue;
-    const atWord = i === 0 || /[\s/·,.-]/.test(s.k[i - 1]);
-    out.push({ ...s, rank: s.score * (i === 0 ? 4 : atWord ? 2 : 1) });
+    if (s.k === qn) continue;
+    let mult = 1, ok = true;
+    for (const [n, t] of toks.entries()) {
+      const r = hit(s, t);
+      if (!r) { ok = false; break; }
+      mult *= (r.i === 0 && n === 0 ? 4 : r.word ? 2 : 1) * (r.fuzzy ? 0.8 : 1);
+    }
+    if (ok) out.push({ ...s, rank: s.score * mult });
   }
   return out.sort((a, b) => b.rank - a.rank).slice(0, max);
 }
