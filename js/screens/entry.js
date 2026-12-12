@@ -164,7 +164,11 @@ export default {
       loadSugg(k);
       if (k === 'transfer' || categoryById(f.category_id)?.kind !== k) f.category_id = null;
       if (k !== 'transfer') f.to_account_id = null;
-      picker = k === 'transfer' ? 'to' : 'category';
+      // Πρώτα ό,τι λείπει με τη σειρά της φόρμας: λογαριασμός → (προς | κατηγορία)
+      picker = !f.account_id ? 'account'
+        : k === 'transfer' ? (f.to_account_id ? null : 'to')
+        : (f.category_id ? null : 'category');
+      pickParent = null;
       paint();
     }
 
