@@ -72,15 +72,26 @@ export default {
       onFocus: () => suggest(),
       onBlur: () => setTimeout(() => { suggBox.hidden = true; }, 200),
       onKeydown: (e) => { if (e.key === 'Enter' || e.key === 'Escape') suggBox.hidden = true; } });
-    // Προτάσεις από παλιές σημειώσεις: φορτώνονται μία φορά, το ψάξιμο γίνεται τοπικά (χωρίς καθυστέρηση στο πληκτρολόγιο)
+    // Προτάσεις από παλιές σημειώσεις: οι πιο συχνές φορτώνονται μία φορά (άμεση απάντηση στο πληκτρολόγιο)
+    // και, λίγο μετά, ο server ψάχνει σε ΟΛΕΣ τις σημειώσεις (και τις σπάνιες/μία φορά) — τα δύο ενώνονται.
     const suggBox = h('div', { class: 'note-sugg', role: 'listbox', 'aria-label': 'Προτάσεις σημειώσεων', hidden: true });
     let suggList = [];
     const loadSugg = (kind) => notesApi.suggestions(kind).then((l) => { if (f.kind === kind) { suggList = prepSugg(l); suggest(); } })
       .catch(() => { suggList = []; });
+    let searchSeq = 0, searchTimer = null;
     function suggest() {
       const q = normText(noteIn.value);
-      if (q.length < 2 || document.activeElement !== noteIn) { suggBox.hidden = true; return; }
-      const hits = rankSugg(suggList, q, 5);
+      clearTimeout(searchTimer);
+      if (q.length < 2 || document.activeElement !== noteIn) { searchSeq++; suggBox.hidden = true; return; }
+      showSugg(rankSugg(suggList, q, 5));
+      const seq = ++searchSeq, kind = f.kind;
+      searchTimer = setTimeout(() => notesApi.search(kind, q).then((l) => {
+        if (seq !== searchSeq || f.kind !== kind || document.activeElement !== noteIn) return;
+        const seen = new Set(suggList.map((x) => x.k));
+        showSugg(rankSugg(suggList.concat(prepSugg(l).filter((x) => !seen.has(x.k))), q, 5));
+      }).catch(() => {}), 180);
+    }
+    function showSugg(hits) {
       put(suggBox, hits.map((sg) => h('button', { class: 'note-sugg-item', role: 'option', type: 'button',
         onPointerdown: (e) => e.preventDefault(),   // να μη χαθεί η εστίαση πριν το πάτημα
         onClick: () => pickSugg(sg) },
@@ -271,8 +282,9 @@ function prepSugg(list) {
 function hit(s, tok) {
   let i = s.k.indexOf(tok);
   if (i >= 0) return { i, word: i === 0 || s.k[i - 1] === ' ' || /[/·,.-]/.test(s.k[i - 1]) };
+  // «φωνητικό» (greeklish) ταίριασμα: από 3 γράμματα και μόνο ελληνικά ↔ λατινικά (ίδιο με money.note_search)
+  if (tok.length < 3 || !(/[a-z0-9]/.test(tok) || /[a-z]/.test(s.k))) return null;
   const lt = latKey(tok);
-  if (lt.length < 2) return null;
   i = s.l.indexOf(lt);
   if (i < 0) return null;
   return { i, word: i === 0 || /[\s/·,.-]/.test(s.l[i - 1]), fuzzy: true };

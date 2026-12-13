@@ -444,6 +444,7 @@ export const crisisApi = {
 
 /** Προτάσεις σημειώσεων (συχνές σημειώσεις + συνηθισμένη κατηγορία). Μία κλήση ανά είδος, κρατιέται 10' στη μνήμη. */
 const noteMem = new Map();
+const noteSearchMem = new Map();
 export const notesApi = {
   async suggestions(kind) {
     const m = noteMem.get(kind);
@@ -452,7 +453,16 @@ export const notesApi = {
     noteMem.set(kind, { at: Date.now(), list });
     return list;
   },
-  forget() { noteMem.clear(); },
+  /** Ψάξιμο σε ΟΛΕΣ τις σημειώσεις στον server (ίδιοι κανόνες ταιριάσματος με την εφαρμογή) */
+  async search(kind, q) {
+    const key = `${kind}|${q}`, m = noteSearchMem.get(key);
+    if (m && Date.now() - m.at < 600_000) return m.list;
+    const list = await run('db.notes.search', sb.rpc('note_search', { p_kind: kind, p_q: q, p_limit: 40 }));
+    noteSearchMem.set(key, { at: Date.now(), list });
+    if (noteSearchMem.size > 200) noteSearchMem.delete(noteSearchMem.keys().next().value);
+    return list;
+  },
+  forget() { noteMem.clear(); noteSearchMem.clear(); },
 };
 
 export const compareApi = {
