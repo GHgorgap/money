@@ -13,6 +13,23 @@
   <link rel="icon" href="icons/piggy.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="stylesheet" href="css/app.css">
+  <script>
+    // Αν η εμφάνιση (css/app.css) δεν φορτώθηκε (π.χ. αδύναμο σήμα), ξαναδοκιμάζει έως 3 φορές.
+    // Έλεγχος: η μεταβλητή --bg υπάρχει μόνο όταν έχει φορτωθεί το app.css.
+    (function () {
+      var tries = 0;
+      function loaded() { return !!getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); }
+      function check() {
+        if (loaded() || tries >= 3) return;
+        tries++;
+        var l = document.createElement('link');
+        l.rel = 'stylesheet'; l.href = 'css/app.css?r=' + Date.now();
+        document.head.appendChild(l);
+        setTimeout(check, 3000);
+      }
+      window.addEventListener('load', function () { setTimeout(check, 300); });
+    })();
+  </script>
 </head>
 <body>
   <div id="app"><p class="empty">Φόρτωση…</p></div>

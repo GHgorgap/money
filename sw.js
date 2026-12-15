@@ -5,7 +5,7 @@
 //   * Κλήσεις στο Supabase: ΠΟΤΕ από cache εδώ (τα δεδομένα τα χειρίζεται το db.js).
 // Ανέβασε το VERSION σε κάθε release για καθάρισμα παλιών αρχείων.
 // =====================================================================
-const VERSION = 'money-v0.20.2';
+const VERSION = 'money-v0.20.3';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './vendor/supabase.js', './vendor/xlsx.mini.min.js',
@@ -52,13 +52,28 @@ self.addEventListener('notificationclick', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return; // Supabase κ.λπ.: κατευθείαν δίκτυο
-  // cache: 'no-cache' → ο browser ρωτάει πάντα τον server αν άλλαξε κάτι (το GitHub Pages κρατά αρχεία 10')
-  e.respondWith(
-    fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })
-      .then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
-        return res;
-      })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html'))),
-  );
+  e.respondWith(fromNetworkOrCache(e.request));
 });
+
+/** Δίκτυο πρώτα (νεότερη έκδοση), αλλά:
+ *  - αν το δίκτυο αργεί πάνω από NET_WAIT ms (αδύναμο σήμα) ή απαντά με σφάλμα → το αρχείο από την cache
+ *  - ΠΟΤΕ δεν δίνει index.html στη θέση CSS/JS (αυτό έβγαζε την εφαρμογή «γυμνή», χωρίς εμφάνιση) */
+const NET_WAIT = 4000;
+async function fromNetworkOrCache(req) {
+  const cached = () => caches.match(req, { ignoreSearch: true });
+  // cache: 'no-cache' → ο browser ρωτάει πάντα τον server αν άλλαξε κάτι (το GitHub Pages κρατά αρχεία 10')
+  const net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then((res) => {
+    if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+    return res;
+  });
+  try {
+    const res = await Promise.race([net, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), NET_WAIT))]);
+    if (res.ok) return res;
+    return (await cached()) || res;
+  } catch {
+    const c = await cached();
+    if (c) return c;
+    if (req.mode === 'navigate') return (await caches.match('./index.html')) || net;
+    return net;   // χωρίς αντίγραφο: περιμένει το δίκτυο όσο χρειαστεί
+  }
+}
